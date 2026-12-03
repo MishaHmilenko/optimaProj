@@ -5,7 +5,7 @@
 | Автор | Хміленко М. |
 | Версія | 1.7 (практичне 13 — командний інтерфейс; 14 — бізнес-логіка; 15 — постійність; 16 — графічний інтерфейс; 17 — розгортання) |
 | Мова / середовище | Python 3.11+; PyQt6 — лише для графічного інтерфейсу, pytest — для тестів; збірка — PyInstaller |
-| Статус | Випуск 1.0.0: готові програми для Windows, macOS і Linux (GitHub Releases) |
+| Статус | Випуск 1.0.1: готові програми для Windows, macOS і Linux (GitHub Releases) |
 
 ## 1. Огляд
 
@@ -1309,7 +1309,7 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    T(["git push tag v1.0.0"]) --> M
+    T(["git push tag v1.0.1"]) --> M
     subgraph M["build — матриця ОС (паралельно)"]
         direction LR
         WIN["windows-latest"]
@@ -1361,6 +1361,9 @@ python scripts/build_release.py --packages
 * Збірки не підписані: Windows SmartScreen і macOS Gatekeeper попереджають при першому запуску.
   Обхід описано в `INSTALL.txt`, README та нотатках релізу.
 * macOS-збірка лише для Apple Silicon (arm64). Для Intel Mac використовуйте pipx або джерела.
+* Повноекранний файловий менеджер практичного 12 (`files.py`) — POSIX-програма (raw-режим
+  терміналу, `select()`): працює на macOS і Linux; на Windows його тест пропускається.
+  Основний застосунок (вікно й консоль) працює на всіх трьох ОС — це перевіряє CI.
 * Linux-збірці потрібні системні бібліотеки Qt (libEGL, libxkbcommon, fontconfig), які є
   в будь-якому настільному дистрибутиві.
 

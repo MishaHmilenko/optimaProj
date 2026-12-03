@@ -595,6 +595,8 @@ def test_run_loop_draws_frames_until_quit():
     assert "FileMan" in terminal.output[-1]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the full-screen file manager is a POSIX terminal program "
+                                            "(select() on a pipe is not available on Windows)")
 def test_ansi_terminal_reads_keys_from_a_pipe():
     read_fd, write_fd = os.pipe()
     os.write(write_fd, "\x1b[Bж".encode())

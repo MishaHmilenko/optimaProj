@@ -1,0 +1,12 @@
+db images albedo bennett --kind all
+db images albedo
+db card albedo
+db cache
+import samples/profiles/heroes.json
+db create diluc
+save main
+game start --team c1,c5 --enemies c4
+attack
+attack
+history
+exit

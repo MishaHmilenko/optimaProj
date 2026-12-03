@@ -1,0 +1,12 @@
+saves
+continue
+attack
+save boss-fight
+back
+load main
+db images diluc albedo
+card c5
+db cache
+game resume boss-fight
+history
+exit

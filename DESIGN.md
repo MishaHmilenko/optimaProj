@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | Автор | Хміленко М. |
-| Версія | 1.4 (практичне 13 — командний інтерфейс; практичне 14 — бізнес-логіка) |
+| Версія | 1.5 (практичне 13 — командний інтерфейс; 14 — бізнес-логіка; 15 — постійність інформації) |
 | Мова / середовище | Python 3.10+, без сторонніх залежностей (pytest — лише для тестів) |
-| Статус | CLI і бізнес-логіку фіналізовано; графічний інтерфейс — наступні практичні |
+| Статус | CLI, бізнес-логіку й збереження фіналізовано; графічний інтерфейс — наступні практичні |
 
 ## 1. Огляд
 
@@ -48,15 +48,15 @@ flowchart LR
         GUI["gui/ (майбутнє)"]
     end
     SVC["services/<br/>GenshinService, Mapper,<br/>CharacterSheetBuilder"]
-    DATA["data/<br/>Repository, BattleRepository,<br/>ResultsRepository"]
+    DATA["data/<br/>SaveRepository, BattleRepository,<br/>ResultsRepository"]
     CORE["core/<br/>game (Character, Battle, Game…)<br/>text (документи)"]
-    INFRA["infra/<br/>HTTP, Genshin API, DTO,<br/>IRenderer / IRenderable, IDisplayer"]
+    INFRA["infra/<br/>HTTP + кеш, ImageCache, AppPaths,<br/>Genshin API, DTO, IRenderer"]
 
     CLI --> SVC & DATA & CORE & INFRA
     FM --> CORE
     GUI -.-> SVC & CORE
     SVC --> CORE & INFRA
-    DATA --> CORE
+    DATA --> CORE & INFRA
     CORE --> INFRA
 ```
 
@@ -64,9 +64,9 @@ flowchart LR
 |---|---|
 | `core/game` | **Бізнес-логіка гри** (розділ 5): формули шкоди, статус-ефекти, шкала швидкості, кроки й історія, `Battle`, ШІ ворогів, `GameConfig`, `CharacterProfile`; посередник `Game`, команди/undo, події |
 | `core/text` | Структуровані документи (будівельник, фабрики форматів, прототипи, відвідувачі) |
-| `infra` | HTTP-клієнти, клієнт API та DTO, **контракт представлення `IRenderer`/`IRenderable`** |
+| `infra` | HTTP-клієнти (і кеш відповідей), клієнт API та DTO, `ImageCache`, `AppPaths`, атомарний запис файлів, **контракт представлення `IRenderer`/`IRenderable`** |
 | `services` | Фасад над базою (`GenshinService` з кешем), DTO → `CharacterProfile`, `CharacterCard` для GUI, лист персонажа |
-| `data` | JSON: каталог, документ, стан бою, результати, `GameConfig`, кастомні профілі персонажів |
+| `data` | JSON: слоти сейвів (каталог + бій), документ, результати, `GameConfig`, кастомні профілі персонажів (розділ 6) |
 | `cli` | Консольний інтерфейс (цей документ, розділ 3) |
 | `fileman` | Повноекранний файловий менеджер (практичне 12) |
 
@@ -81,15 +81,17 @@ flowchart LR
 
 ### 2.2 Файли, які створює додаток
 
-| Файл (за замовчуванням) | Вміст | Команди |
+| Файл (за замовчуванням, `<data>`/`<cache>` — розділ 6.2) | Вміст | Команди |
 |---|---|---|
-| `saves/catalog.json` | Каталог користувача (персонажі, предмети, здібності) | `save`, `load`, `--load` |
-| `saves/battle.json` | Незавершений бій (правила, бійці з ефектами й кулдаунами, шкала часу, історія кроків) | `save` у бою, `game resume` |
-| `saves/results.json` | Історія завершених боїв | `game results` |
+| `<data>/saves/<slot>.json` | Сейв: каталог користувача й незавершений бій | `save`, `load`, `saves`, `--load` |
+| `<data>/saves/autosave.json` | Автосейв після кожної зміни | `continue`, `--continue` |
+| `<data>/saves/results.json` | Історія завершених боїв | `game results` |
+| `<cache>/images/…` | Портрети персонажів + `index.json` | `db images`, `db card`, `db cache` |
+| `<cache>/api/*.json` | Кеш відповідей API (онлайн) | автоматично |
 | `config/game.json` | Правила гри (`GameConfig`) — читається, не змінюється | `--config`, `game config` |
 | `samples/profiles/*.json` | Кастомні персонажі (вхідні дані) | `import <file>` |
 
-Тека змінюється опцією `--saves DIR`.
+Розташування змінюється опціями `--home DIR` (усе в одній теці) або `--saves DIR`.
 
 ## 3. Консольний інтерфейс (детально)
 
@@ -100,14 +102,15 @@ python3 main.py                              # діалог вибору реж�
 python3 main.py --chars [--offline]          # каталог + гра (інтерактивно)
 python3 main.py --text                       # редактор документів
 python3 main.py --chars --offline db chars   # виконати одну команду й вийти
-python3 main.py --chars --load saves/my.json --seed 42 --saves DIR
+python3 main.py --chars --continue           # продовжити з останнього сейву (з боєм)
+python3 main.py --chars --load main --seed 42 --home DIR --no-autosave
 ```
 
 Аргументи розбирає `argparse` у `cli/app.py` (`parse_startup`). Усе, що стоїть після
 опцій, — це одна команда CLI для неінтерактивного виконання (код виходу 0/1).
 Без `--chars/--text` показується діалог вибору (`Dialog.choose`).
-Під час виходу з інтерактивного режиму, якщо каталог змінено й не збережено,
-CLI пропонує його зберегти.
+Прогрес зберігається автосейвом (розділ 6.6). Якщо є сейви, банер показує останній і підказує
+`continue`. Під час виходу CLI ще пропонує записати зміни в ручний слот `main`.
 
 ### 3.2 Діаграма класів
 
@@ -370,17 +373,19 @@ class HealAllCommand(Command):
 
 ## 4. Тестування
 
-* `pytest` — 375 тестів; CLI тестується наскрізно через `BufferConsole` (скриптовані відповіді
+* `pytest` — 417 тестів; CLI тестується наскрізно через `BufferConsole` (скриптовані відповіді
   діалогам, перевірка виводу конкретної команди) і офлайн-клієнт API (`FileHttpClient`).
 * `tests/test_cli.py` — парсер, `Args`, фасад, групи, режими, віджети, діалоги, команди каталогу.
 * `tests/test_remote_cli.py` — `db …`, посилання на графіку, `sheet`, збереження персонажів із бази.
 * `tests/test_game_cli.py` — бій через CLI, збереження бою, історія результатів.
 * `tests/test_business_logic.py` — формули шкоди (таблиця прикладів з 5.3), ефекти, порядок за швидкістю,
   кулдауни, стан, DoT, збереження/відновлення бою, `GameConfig`, профілі з API та з файлів, `CharacterCard`.
+* `tests/test_persistence.py` — збереження та кеш (розділ 6.8).
 * `usage/*_session.txt` + `*_output.txt` — записані демонстраційні сесії:
   `python3 main.py --chars --offline --seed 13 < usage/catalog_session.txt`,
   `python3 main.py --chars --offline --seed 5 < usage/battle_session.txt` (імпорт героїв, бій, історія,
-  збереження й відновлення, перемога).
+  збереження й відновлення, перемога), `usage/persistence_session_1.txt` → `_2.txt` (два запуски поспіль,
+  `--home /tmp/demo`: кеш портретів, вихід посеред бою, `continue`).
 
 ## 5. Бізнес-логіка (практичне 14)
 
@@ -657,7 +662,8 @@ $$\text{крок}(t) = \left\lceil \frac{t}{L} \right\rceil$$
 
 ### 5.6 Збереження стану гри
 
-`saves/battle.json` (`BattleRepository`, формат версії 2) містить:
+Стан бою (`BattleRepository.to_dict`, формат версії 2) зберігається в полі `battle` сейву
+(розділ 6.4) і містить:
 
 * `config` — правила, з якими почато бій;
 * бійців з базовими характеристиками, ефектами, кулдаунами й прапорцем захисту;
@@ -667,7 +673,7 @@ $$\text{крок}(t) = \left\lceil \frac{t}{L} \right\rceil$$
 Відновлений бій продовжується **ідентично** до збереженого: з тим самим seed обидва дають однакові
 наступні дії, і тест `test_saved_battle_continues_identically` це перевіряє. Старі збереження
 (версії 1) відхиляються з повідомленням про несумісний формат. Результати завершених боїв дописуються
-в `saves/results.json`. `GameConfig` читається з `config/game.json` (опція `--config`). Невідомі ключі
+в `<data>/saves/results.json`. `GameConfig` читається з `config/game.json` (опція `--config`). Невідомі ключі
 вважаються помилкою, відсутні беруть значення за замовчуванням.
 
 ### 5.7 Каталог: від JSON API до моделі для інтерфейсу
@@ -717,10 +723,330 @@ flowchart LR
 `samples/profiles/heroes.json`). Кожен запис перевіряється окремо: помилкові записи пропускаються
 з повідомленням `#номер: причина`, а коректні все одно імпортуються.
 
-## 6. Відомі обмеження й подальші кроки
+## 6. Постійність інформації (практичне 15)
+
+Обидві теми зберігають дані між запусками. Для **каталогу** портрети персонажів кешуються в локальних
+файлах, тому кожна картинка завантажується лише раз. Для **гри** стан зберігається в слотах: персонажі
+користувача, предмети, здібності та незавершений бій. Гру можна продовжити з «останнього сейву».
+
+### 6.1 Підхід: серіалізація в JSON-файли
+
+| Варіант | Рішення | Причина |
+|---|---|---|
+| **JSON** | ✅ сейви, індекс кешу, кеш відповідей API, конфіг | Компактний, читається людиною, є в стандартній бібліотеці (`json`), API теж віддає JSON |
+| XML | ❌ | Багато службової розмітки, для нашої моделі нічого не дає |
+| YAML | ❌ | Потрібна стороння бібліотека; для конфігу достатньо JSON |
+| Реляційна БД (SQLite + ORM) | ❌ (поки) | Дані — це дерево одного гравця (персонаж → ефекти, кулдауни, предмети), а не таблиці з великою кількістю записів. Для таблиць довелося б розкладати й збирати об'єкти без жодної вигоди |
+| Байтові файли | ✅ лише картинки | PNG/WEBP/JPEG зберігаються як є, а метадані про них — у JSON-індексі |
+
+Серіалізацію виконує шар `data` (`game_serializer`, `BattleRepository`, `SaveRepository`).
+Ядро (`core`) про файли нічого не знає, бо бізнес-логіка не залежить від способу зберігання.
+
+### 6.2 Де лежать файли
+
+Додаток не пише у свою теку чи в поточну директорію. Він використовує системні теки для даних
+застосунків (`infra/app_paths.py`, клас `AppPaths`):
+
+| ОС | Дані (сейви, результати) | Кеш (портрети, відповіді API) |
+|---|---|---|
+| Windows | `%LOCALAPPDATA%\OptimaProj` | `%LOCALAPPDATA%\OptimaProj\Cache` |
+| macOS | `~/Library/Application Support/OptimaProj` | `~/Library/Caches/OptimaProj` |
+| Linux | `$XDG_DATA_HOME/optimaproj` (`~/.local/share/…`) | `$XDG_CACHE_HOME/optimaproj` (`~/.cache/…`) |
+| `--home DIR` або змінна `OPTIMA_HOME` | `DIR/data` | `DIR/cache` |
+
+Розділення не випадкове. Кеш можна будь-коли видалити (`db cache --clear` або вручну), і нічого
+не загубиться: картинки завантажаться знову. Дані гравця лежать окремо, і очищення кешу їх не зачіпає.
+
+```
+<data>/saves/
+    main.json            ручний сейв (слот за замовчуванням)
+    boss-fight.json      ще один слот (save boss-fight)
+    autosave.json        автосейв після кожної зміни
+    *.json.bak           попередня версія кожного сейву
+    results.json         історія завершених боїв
+<cache>/images/
+    index.json           url → файл, розмір, sha256, тип, fetched_at, last_used
+    characters/albedo/icon-big.png
+    characters/albedo/card.png
+<cache>/api/
+    <sha256(url)>.json   {url, fetched_at, body} — відповіді API (лише онлайн-режим)
+```
+
+### 6.3 Структура класів
+
+```mermaid
+classDiagram
+    direction LR
+    class AppPaths {
+        +data: Path
+        +cache: Path
+        +saves / images / api_cache
+        +default(env, platform)$
+        +under(home)$
+    }
+    class fs {
+        <<module>>
+        +atomic_write_bytes(path, data, backup)
+        +write_json(path, payload, backup)
+        +read_json(path) (payload, from_backup)
+    }
+    class IHttpClient {
+        <<abstract>>
+        +get_json(url)
+        +get_bytes(url)
+    }
+    class CachingHttpClient {
+        -inner: IHttpClient
+        -ttl
+        +get_json(url)
+        +hits / misses / stale
+    }
+    class ImageCache {
+        -http: IHttpClient
+        -root
+        +get(url) CachedImage
+        +lookup(url) CachedImage
+        +stats() CacheStats
+        +prune(max_bytes)
+        +clear()
+    }
+    class GenshinService {
+        +portrait(slug, kind) CachedImage
+        +local_portrait(slug, kind)
+    }
+    class SaveRepository {
+        +save(slot, characters, items, abilities, battle, kind) SaveInfo
+        +load(slot) LoadedGame
+        +list() SaveInfo[]
+        +latest(with_battle) SaveInfo
+        +delete(slot)
+    }
+    class BattleRepository {
+        +to_dict(battle)
+        +from_dict(payload, game, ai, rng) Battle
+    }
+    class Autosaver {
+        +__call__(cli, args)
+    }
+    class CLI {
+        +on_command(listener)
+    }
+    IHttpClient <|-- CachingHttpClient
+    CachingHttpClient o-- IHttpClient : декоратор
+    ImageCache --> IHttpClient
+    GenshinService --> ImageCache
+    ImageCache ..> fs
+    SaveRepository --> BattleRepository
+    SaveRepository ..> fs
+    Autosaver --> SaveRepository
+    CLI o-- Autosaver : Observer
+```
+
+Використані патерни:
+
+* **Repository** — `SaveRepository`, `ResultsRepository`: решта коду не знає про файли.
+* **Decorator** — `CachingHttpClient` обгортає будь-який `IHttpClient`, тому `GenshinApiClient` не змінювався.
+* **Proxy (кешуючий)** — `ImageCache`: отримує картинку з диска або з мережі.
+* **Observer** — `Autosaver` підписаний на `CLI.on_command`.
+* **Memento** — стан бою (`BattleRepository.to_dict` / `from_dict`).
+
+### 6.4 Формат сейву (версія 3)
+
+```json
+{
+  "format": "optimaproj-save",
+  "version": 3,
+  "meta": {
+    "slot": "main", "kind": "manual",
+    "saved_at": "2026-12-03T14:05:12.123456",
+    "characters": 5,
+    "battle": "turn 2: Ragnar, Diluc vs Grimtooth"
+  },
+  "catalog": {
+    "abilities": [...],
+    "items": [...],
+    "characters": [{"id": "c1",
+                    "data": {"name": "Ragnar", "health": 120, "max_health": 170, "armor": 14,
+                             "attack_power": 18, "resist": 0.05, "speed": 85, "slug": "", "images": {}, ...},
+                    "item_names": ["i1"], "ability_names": ["a1"],
+                    "effects": [...], "cooldowns": {...}}]
+  },
+  "battle": { "version": 2, "config": {...}, "timeline": {...}, "pending": 0,
+              "history": [...], "catalog": {...} }
+}
+```
+
+* `catalog` — це все, що створив користувач: кастомних персонажів (`create`, `import`), персонажів
+  з API разом з їхніми характеристиками, предмети й здібності, поточне HP, ефекти та кулдауни.
+  Ідентифікатори (`c1`, `i1`…) зберігаються, тому після завантаження посилання не змінюються.
+* `battle` — незавершений бій (розділ 5.6) або `null`. Завершений бій не зберігається:
+  його підсумок уже записано в `results.json`.
+* `meta` потрібна, щоб показати список сейвів (`saves`) і знайти найновіший, не відновлюючи об'єкти.
+
+**Версіонування й міграція.** `SaveRepository._upgrade` читає й старі формати:
+
+| Файл | Як розпізнається | Що відбувається |
+|---|---|---|
+| Сейв v3 | `format == "optimaproj-save"`, `version == 3` | Читається як є |
+| Каталог практичних 12–13 | є `catalog`, немає `version` | Відновлюється каталог; `kind = legacy` |
+| Файл бою v2 (`battle.json` з практичного 14) | є `timeline`, `version == 2` | Сейв без каталогу, але з боєм |
+| Інша версія | — | Помилка «save version N is not supported» |
+
+### 6.5 Надійний запис
+
+Сейв ніколи не залишається записаним наполовину:
+
+1. JSON записується в тимчасовий файл `.<name>.XXXX.tmp` у тій самій теці, потім `flush` і `fsync`.
+2. `os.replace(tmp, path)` атомарно підміняє старий файл на новий.
+3. Перед заміною попередня версія копіюється в `<name>.json.bak`.
+4. `read_json` читає основний файл. Якщо він пошкоджений, береться `.bak`, і CLI попереджає
+   «restored from its backup copy». Якщо пошкоджені обидва — `CorruptFileError`.
+
+Так само записуються `results.json`, індекс кешу та кожна картинка.
+
+### 6.6 Автосейв і «продовжити з останнього сейву»
+
+```mermaid
+sequenceDiagram
+    actor U as Гравець
+    participant CLI
+    participant Cmd as Команда
+    participant A as Autosaver
+    participant R as SaveRepository
+    U->>CLI: attack
+    CLI->>Cmd: run()
+    Cmd-->>CLI: успіх
+    CLI->>A: on_command(cli, args)
+    A->>R: build(catalog, active_battle)
+    A->>A: sha256(catalog + battle) == останній?
+    alt стан змінився
+        A->>R: write(autosave.json) (атомарно + .bak)
+    else без змін (ls, help, status…)
+        A-->>CLI: нічого не пише
+    end
+```
+
+Правила:
+
+* **Коли пише.** Після *кожної успішної* команди, якщо змінився стан. Хеш рахується від каталогу
+  й бою без мітки часу. Тому `ls`, `help` чи `status` нічого не записують, а створення персонажа,
+  екіпірування чи будь-яка дія в бою одразу потрапляють на диск. Якщо закрити термінал посеред бою,
+  втратиться щонайбільше команда, що саме виконувалась.
+* **Базова точка.** Стан на момент запуску. Новий запуск, у якому користувач нічого не робив,
+  не перезаписує попередній автосейв.
+* **Ручні сейви.** `save [slot]` пише в іменований слот (`main` за замовчуванням). Автосейв ручні
+  слоти не змінює.
+* **Останній сейв.** `SaveRepository.latest()` повертає найновіший слот за `saved_at`, ручний чи
+  автосейв. Цей слот завантажує `continue` (або `--continue` при запуску): він відновлює каталог і,
+  якщо в сейві є бій, одразу повертає в режим бою на тому самому кроці.
+* `--no-autosave` вимикає автосейв.
+
+```mermaid
+flowchart TD
+    S([Запуск]) --> L{є сейви?}
+    L -- ні --> M[головний режим]
+    L -- так --> H["банер: Last save 'autosave' …<br/>type 'continue'"] --> M
+    M -->|continue / --continue| C[latest]
+    C --> R[відновити каталог]
+    R --> B{у сейві є бій?}
+    B -- так --> F[режим бою, той самий крок,<br/>та сама шкала часу та історія]
+    B -- ні --> M
+    M -->|load slot| R2[відновити каталог] --> I["підказка: game resume slot"]
+```
+
+Команди:
+
+| Команда | Дія |
+|---|---|
+| `save [slot\|path.json]` | Зберегти гру (каталог і поточний бій). У бою пише «Battle saved…» |
+| `load [slot\|path.json]` | Завантажити каталог (без аргументу — найновіший сейв) |
+| `continue`, `--continue` | Продовжити з останнього сейву разом із боєм |
+| `game resume [slot]` | Лише бій із сейву (без аргументу — найновіший сейв, у якому є бій) |
+| `saves [--delete slot]` | Список слотів: тип, час, кількість персонажів, бій |
+| `--home DIR`, `--saves DIR`, `--no-autosave` | Де зберігати; вимкнути автосейв |
+
+### 6.7 Кеш портретів (тема «Каталог персонажів»)
+
+```mermaid
+sequenceDiagram
+    participant UI as CLI / GUI
+    participant S as GenshinService
+    participant C as ImageCache
+    participant D as Диск
+    participant API as genshin.jmp.blue
+    UI->>S: portrait("albedo", "icon-big")
+    S->>C: get(url)
+    C->>D: index.json: є запис? файл є? розмір збігається? не застарів?
+    alt влучання (hit)
+        D-->>C: шлях до файла
+        C-->>S: CachedImage(from_cache=True)
+    else промах (miss)
+        C->>API: GET /characters/albedo/icon-big
+        API-->>C: bytes
+        C->>C: sniff: PNG / JPEG / WEBP / GIF? інакше відмова
+        C->>D: атомарно characters/albedo/icon-big.png + index.json
+        C-->>S: CachedImage(from_cache=False)
+    end
+    S-->>UI: шлях до локального файла
+```
+
+* **Імена файлів читабельні:** `characters/<slug>/<kind>.<ext>`. Частини URL очищаються, а `..`
+  відкидається, тож вийти за межі теки кешу неможливо. Розширення визначається за сигнатурою байтів,
+  бо в URL API його немає.
+* **Валідність запису.** Файл існує, його розмір збігається з `index.json` і він не старший за
+  `max_age` (за замовчуванням без обмеження, бо портрети не змінюються). Інакше картинка
+  завантажується знову.
+* **Не картинка не кешується.** Наприклад, HTML-сторінка помилки 521 з тілом не кешується.
+* **Розмір обмежується** командою `db cache --prune MB`: видаляються картинки, які найдовше
+  не використовувались (LRU за `last_used`).
+* **Для GUI.** `CharacterCard.image_path` містить шлях до локального файла, і ViewModel показує
+  його без запиту в мережу. `db card` і `card` виводять цей шлях.
+* **Кеш відповідей API** (`CachingHttpClient`, лише онлайн). JSON зберігається на диску на 7 днів (TTL).
+  Якщо API недоступне, а копія є, віддається застаріла копія (stale-if-error), тому каталог
+  працює й під час збою сервера.
+
+| Команда | Дія |
+|---|---|
+| `db images <slug…> [--kind icon-big\|card\|gacha-splash\|all]` | Завантажити портрети. Повторно — «from cache», без запиту |
+| `db images --all` | Портрети всіх персонажів бази (з прогрес-баром) |
+| `db refresh --images` | Оновити базу й одразу завантажити портрети |
+| `db cache [--clear] [--prune MB]` | Статистика (файли, розмір, hits / downloads, тека), очищення |
+
+### 6.8 Як це перевірено
+
+`tests/test_persistence.py` (42 тести):
+
+* **Шляхи для ОС:** Windows, macOS, Linux, XDG, `OPTIMA_HOME`.
+* **Атомарний запис:** `.bak`, відновлення з бекапу, після запису не лишається тимчасових файлів.
+* **Кеш картинок:**
+  * картинка завантажується один раз, а після «перезапуску» (новий екземпляр `ImageCache`) береться з диска;
+  * пошкоджений, видалений чи застарілий файл завантажується знову;
+  * HTML замість картинки відхиляється;
+  * вийти за межі теки через `..` неможливо;
+  * перевірено LRU-очищення.
+* **Кеш API:** TTL і stale-if-error.
+* **Сейви:**
+  * збереження кастомних персонажів і бою;
+  * сортування за часом;
+  * відновлення з `.bak`;
+  * старі формати;
+  * невідома версія.
+* **CLI:**
+  * автосейв пише лише при змінах;
+  * `continue` у новому запуску відновлює каталог і бій на тому самому кроці;
+  * `saves`, `load` з боєм, `db images`, `db card`, `db cache`, `--home`.
+
+Записані сесії (два запуски з однією `--home`): `usage/persistence_session_1.txt` (портрети, імпорт,
+сейв, бій, вихід посеред бою) і `usage/persistence_session_2.txt` (`continue` повертає в той самий бій,
+слоти, повторні портрети з кешу).
+
+## 7. Відомі обмеження й подальші кроки
 
 * Публічне API `genshin.jmp.blue` періодично недоступне (під час написання повертало HTTP 521) —
-  для роботи та тестів є `--offline` зі зразками в `samples/genshin`.
+  для роботи та тестів є `--offline` зі зразками в `samples/genshin` (у тому числі невеликі PNG-портрети
+  для демонстрації кешу); онлайн допомагає кеш відповідей API зі stale-if-error.
+* Збереження розраховане на одного гравця й один процес: два одночасні запуски з тією самою текою
+  можуть перезаписати автосейв один одного (останній запис виграє; блокування файлів не реалізовано).
 * Текстовий режим (`--text`) використовує старі функції команд через адаптер `FunctionCommand`
   і друкує напряму в stdout; при переході на GUI їх варто перевести на `cli.display`.
 * Наступний крок — GUI: реалізація `IRenderer` і `IConsole` для вікна, ViewModel поверх `CharacterCard`,

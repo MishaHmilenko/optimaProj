@@ -56,6 +56,9 @@ class CharacterCard(IRenderable):
     description: str = ""
     links: tuple[tuple[str, str], ...] = field(default=())
     constellations: tuple[str, ...] = ()
+    #: local copy of image_url from the ImageCache ("" = not downloaded yet);
+    #: a GUI shows this file instead of requesting the URL again
+    image_path: str = ""
 
     def render(self, renderer: IRenderer) -> None:
         renderer.title(f"{self.name}  {self.stars}".rstrip())
@@ -73,6 +76,8 @@ class CharacterCard(IRenderable):
         if self.constellations:
             renderer.bullet_list(list(self.constellations), label="Constellations")
         renderer.text(self.description)
+        if self.image_path:
+            renderer.link("Portrait file", self.image_path)
         for kind, url in self.links:
             renderer.link(kind, url)
 
@@ -90,7 +95,7 @@ def _bars(health: int, max_health: int, attack: int, armor: int, resist: float, 
 
 
 class CharacterCardFactory:
-    def from_profile(self, profile: CharacterProfile) -> CharacterCard:
+    def from_profile(self, profile: CharacterProfile, image_path: str = "") -> CharacterCard:
         element = profile.element.capitalize() if profile.element else ""
         subtitle = " · ".join(p for p in (profile.title, element, profile.weapon_type) if p)
         facts = tuple((label, value) for label, value in (
@@ -114,9 +119,10 @@ class CharacterCardFactory:
             description=profile.description,
             links=profile.images,
             constellations=profile.constellations,
+            image_path=image_path,
         )
 
-    def from_character(self, character: Character) -> CharacterCard:
+    def from_character(self, character: Character, image_path: str = "") -> CharacterCard:
         data = character.data
         links = tuple(data.images.items())
         element = data.vision
@@ -136,4 +142,5 @@ class CharacterCardFactory:
             facts=tuple((label, value) for label, value in (("Nation", data.nation),) if value),
             description=data.description,
             links=links,
+            image_path=image_path,
         )

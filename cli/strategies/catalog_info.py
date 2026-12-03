@@ -120,7 +120,9 @@ class CardCommand(Command):
 
     def execute(self, args: Args, cli: CLI) -> None:
         character = self._ctx.catalog.require_character(args.positional[0])
-        cli.display(CharacterCardFactory().from_character(character))
+        service = self._ctx.service
+        local = service.local_portrait(character.data.slug) if service is not None else None
+        cli.display(CharacterCardFactory().from_character(character, str(local.path) if local else ""))
 
 
 class StatsCommand(Command):

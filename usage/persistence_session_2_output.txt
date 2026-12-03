@@ -1,0 +1,85 @@
+=== Characters catalog & text game (database: offline samples) ===
+Last save: 'autosave' 2026-12-03 22:36:04, 5 character(s), battle turn 2: Ragnar, Diluc vs Grimtooth — type 'continue'.
+· Type 'help' to list commands, 'exit' to quit.
+>   Slot     │ Kind   │ Saved               │ Chars │ Battle
+  ─────────┼────────┼─────────────────────┼───────┼───────────────────────────────────
+  autosave │ auto   │ 2026-12-03 22:36:04 │ 5     │ turn 2: Ragnar, Diluc vs Grimtooth
+  main     │ manual │ 2026-12-03 22:36:04 │ 5     │ -
+· Folder: /tmp/demo/data/saves. 'continue' loads the newest one.
+> · Continuing from 'autosave' (auto, saved 2026-12-03 22:36:04).
+✓ Loaded 5 character(s) from /tmp/demo/data/saves/autosave.json (saved 2026-12-03 22:36:04)
+✓ The battle continues!
+Turn 2 — in progress
+  Your team:
+  # │ Hero     │ HP      │ ATK │ ARM │ RES │ SPD │ Effects
+  ──┼──────────┼─────────┼─────┼─────┼─────┼─────┼────────
+  1 │   Ragnar │ 170/170 │ 18  │ 14  │ 5%  │ 85  │
+  2 │ > Diluc  │ 127/140 │ 21  │ 14  │ 17% │ 106 │
+  Enemies:
+  # │ Enemy       │ HP      │ ATK │ ARM │ RES │ SPD │ Effects
+  ──┼─────────────┼─────────┼─────┼─────┼─────┼─────┼────────
+  1 │   Grimtooth │ 240/260 │ 30  │ 10  │ 30% │ 70  │
+  Order          Diluc@141.51 → Ragnar@176.47 → Grimtooth@214.29 →
+                 Diluc@235.85 → Ragnar@294.12 → Diluc@330.19
+  Turn of        Diluc
+  Abilities:
+    - 1) Tempered Sword
+    - 2) Searing Onslaught
+    - 3) Dawn
+battle> Diluc attacks Grimtooth for 7 damage (target HP: 233/260).
+· Turn 2 · Ragnar's action (HP 170/170) · enemies: 1) Grimtooth 233/260
+battle> ✓ Battle saved to slot 'boss-fight' (/tmp/demo/data/saves/boss-fight.json) — turn 2: Ragnar, Diluc vs Grimtooth
+battle> > ✓ Loaded 5 character(s) from /tmp/demo/data/saves/main.json (saved 2026-12-03 22:36:04)
+>   diluc/icon-big: downloaded 0.1 KB -> /tmp/demo/cache/images/characters/diluc/icon-big.png
+  albedo/icon-big: from cache -> /tmp/demo/cache/images/characters/albedo/icon-big.png
+✓ Portraits: 1 downloaded, 1 already in cache — /tmp/demo/cache/images
+> Diluc  ★★★★★
+  The Dark Side of Dawn · Pyro · Claymore
+  HP             ████████████████████ 140/140
+  ATK            21
+  ARM            14
+  RES            17%
+  SPD            106
+  CRIT           10%
+  Nation         Mondstadt
+  Talents:
+    - Tempered Sword — Normal attack
+    - Searing Onslaught — Skill
+    - Dawn — Burst
+  The tycoon of a winery empire in Mondstadt, unmatched in every possible way.
+  ↗ Portrait file /tmp/demo/cache/images/characters/diluc/icon-big.png
+  ↗ icon-big     https://genshin.jmp.blue/characters/diluc/icon-big
+  ↗ card         https://genshin.jmp.blue/characters/diluc/card
+  ↗ gacha-splash https://genshin.jmp.blue/characters/diluc/gacha-splash
+>   Cache     │ Files │ Size   │ Hits / downloads │ Folder
+  ──────────┼───────┼────────┼──────────────────┼──────────────────────────────
+  Portraits │ 5     │ 0.7 KB │ 1 / 1            │ /tmp/demo/cache/images
+> · Resuming turn 2: Ragnar, Diluc vs Grimtooth from 'boss-fight' (saved 2026-12-03 22:36:04).
+✓ The battle continues!
+Turn 2 — in progress
+  Your team:
+  # │ Hero     │ HP      │ ATK │ ARM │ RES │ SPD │ Effects
+  ──┼──────────┼─────────┼─────┼─────┼─────┼─────┼────────
+  1 │ > Ragnar │ 170/170 │ 18  │ 14  │ 5%  │ 85  │
+  2 │   Diluc  │ 127/140 │ 21  │ 14  │ 17% │ 106 │
+  Enemies:
+  # │ Enemy       │ HP      │ ATK │ ARM │ RES │ SPD │ Effects
+  ──┼─────────────┼─────────┼─────┼─────┼─────┼─────┼────────
+  1 │   Grimtooth │ 233/260 │ 30  │ 10  │ 30% │ 70  │
+  Order          Ragnar@176.47 → Grimtooth@214.29 → Diluc@235.85 →
+                 Ragnar@294.12 → Diluc@330.19 → Grimtooth@357.14
+  Turn of        Ragnar
+  Abilities:
+    - 1) Shield Bash
+    - 2) Stone Skin
+battle> Turn 1
+  Time  │ Actor     │ Action │ Target    │ Amount │ Details
+  ──────┼───────────┼────────┼───────────┼────────┼──────────────────────────────────────────
+  47.17 │ Diluc     │ attack │ Grimtooth │ 15     │ 32 physical CRIT -10 armor -6 resist = 15
+  58.82 │ Ragnar    │ attack │ Grimtooth │ 5      │ 18 physical -10 armor -2 resist = 5
+  71.43 │ Grimtooth │ attack │ Diluc     │ 13     │ 30 physical -14 armor -3 resist = 13
+Turn 2
+  Time   │ Actor │ Action │ Target    │ Amount │ Details
+  ───────┼───────┼────────┼───────────┼────────┼────────────────────────────────────
+  141.51 │ Diluc │ attack │ Grimtooth │ 7      │ 21 physical -10 armor -3 resist = 7
+battle> 

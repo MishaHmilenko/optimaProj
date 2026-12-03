@@ -64,8 +64,9 @@ Grimtooth attacks Elowen for 21 damage (target HP: 74/95).
 battle> Kael attacks Grimtooth for 11 damage (target HP: 209/260).
 — Turn 2 —
 · Turn 2 · Elowen's action (HP 74/95) · enemies: 1) Grimtooth 209/260
-battle> ✓ Battle saved to /tmp/p13/saves/battle.json
-battle> > ✓ The battle begins! Type 'help' for actions, 'status' to look around.
+battle> ✓ Battle saved to slot 'main' (/tmp/saves/main.json) — turn 2: Ragnar, Elowen, Kael vs Grimtooth
+battle> > · Resuming turn 2: Ragnar, Elowen, Kael vs Grimtooth from 'main' (saved 2026-12-03 22:36:04).
+✓ The battle continues!
 Turn 2 — in progress
   Your team:
   # │ Hero     │ HP      │ ATK │ ARM │ RES │ SPD │ Effects
@@ -147,8 +148,8 @@ Battle result: VICTORY
   Survivors      Ragnar, Elowen, Kael
   Damage dealt   260
   Damage taken   87
-  Finished       2026-11-10T23:56:59
-✓ Result saved to /tmp/p13/saves/results.json
+  Finished       2026-12-03T22:36:04
+✓ Result saved to /tmp/saves/results.json
 > Turn 6
   Time   │ Actor  │ Action │ Target    │ Amount │ Details
   ───────┼────────┼────────┼───────────┼────────┼────────────────────────────────────
@@ -156,6 +157,6 @@ Battle result: VICTORY
   531.25 │ Kael   │ attack │ Grimtooth │ 2      │ 24 physical -10 armor -4 resist = 9
 >   # │ When                │ Outcome │ Rounds │ Team                 │ Enemies   │ Dealt │ Taken
   ──┼─────────────────────┼─────────┼────────┼──────────────────────┼───────────┼───────┼──────
-  1 │ 2026-11-10 23:56:59 │ victory │ 6      │ Ragnar, Elowen, Kael │ Grimtooth │ 260   │ 87
+  1 │ 2026-12-03 22:36:04 │ victory │ 6      │ Ragnar, Elowen, Kael │ Grimtooth │ 260   │ 87
 · 1 battle(s), 1 victory.
 > 

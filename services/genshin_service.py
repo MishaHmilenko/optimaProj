@@ -1,20 +1,26 @@
 """Facade the CLI talks to: lists what the remote database has and
 creates game objects from it. Caches API responses, since the remote
 data doesn't change while the program runs and each character/weapon
-should only cost one request."""
+should only cost one request.
+
+Portraits go through an ImageCache: the first request downloads the
+picture into a local file, every later one (also in the next program
+run) is served from disk."""
 
 from __future__ import annotations
 
 from core.game import Character, CharacterProfile, Item
-from infra import CharacterDto, GenshinApiClient, WeaponDto
+from infra import CachedImage, CharacterDto, GenshinApiClient, ImageCache, WeaponDto
+from infra.genshin_api import CHARACTER_IMAGES
 
 from .genshin_mapper import GenshinMapper
 
 
 class GenshinService:
-    def __init__(self, api: GenshinApiClient, mapper: GenshinMapper) -> None:
+    def __init__(self, api: GenshinApiClient, mapper: GenshinMapper, images: ImageCache | None = None) -> None:
         self._api = api
         self._mapper = mapper
+        self._images = images
         self._character_slugs: list[str] | None = None
         self._weapon_slugs: list[str] | None = None
         self._characters: dict[str, CharacterDto] = {}
@@ -70,3 +76,31 @@ class GenshinService:
 
     def create_weapon(self, slug: str) -> Item:
         return self._mapper.to_item(self.weapon_info(slug))
+
+    # -- portraits (local file cache) ---------------------------------------------------
+
+    IMAGE_KINDS = CHARACTER_IMAGES
+
+    @property
+    def images(self) -> ImageCache | None:
+        return self._images
+
+    def _image_cache(self) -> ImageCache:
+        if self._images is None:
+            raise ValueError("Image cache is not configured.")
+        return self._images
+
+    def image_url(self, slug: str, kind: str = "icon-big") -> str:
+        if kind not in self.IMAGE_KINDS:
+            raise ValueError(f"Unknown image kind '{kind}'. Use one of: {', '.join(self.IMAGE_KINDS)}")
+        return dict(self._api.image_urls("characters", slug, (kind,)))[kind]
+
+    def portrait(self, slug: str, kind: str = "icon-big") -> CachedImage:
+        """Local file of a character picture; downloads it only once."""
+        return self._image_cache().get(self.image_url(slug, kind))
+
+    def local_portrait(self, slug: str, kind: str = "icon-big") -> CachedImage | None:
+        """The already downloaded picture, without any request."""
+        if self._images is None or not slug:
+            return None
+        return self._images.lookup(self.image_url(slug, kind))

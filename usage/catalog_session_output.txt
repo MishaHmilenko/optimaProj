@@ -28,16 +28,18 @@ Actions (change the catalog)
   rm <char_id>                                                   │ remove a character from the catalog (asks for confirmation)
 
 Remote database
-  Command                                               │ Description
-  ──────────────────────────────────────────────────────┼─────────────────────────────────────────────
-  db <refresh|chars|weapons|show|card|create|equip> ... │ remote character database (genshin.jmp.blue)
+  Command                                                            │ Description
+  ───────────────────────────────────────────────────────────────────┼─────────────────────────────────────────────
+  db <refresh|chars|weapons|show|card|images|cache|create|equip> ... │ remote character database (genshin.jmp.blue)
 
-Storage
-  Command                │ Description
-  ───────────────────────┼──────────────────────────────────────────────────────────────────────
-  save [path.json]       │ save the catalog (default: saves/catalog.json)
-  load [path.json]       │ load a saved catalog (replaces the current one)
-  import <profiles.json> │ add custom characters from a JSON profile file (see samples/profiles)
+Saves
+  Command                 │ Description
+  ────────────────────────┼────────────────────────────────────────────────────────────────────────────────────
+  save [slot | path.json] │ save characters, items and the running battle (default slot: main)
+  load [slot | path.json] │ load a save (default: the most recent one); replaces the current catalog
+  continue                │ continue from the last save (manual or autosave): catalog and the unfinished battle
+  saves [--delete slot]   │ list save slots (newest first) or delete one
+  import <profiles.json>  │ add custom characters from a JSON profile file (see samples/profiles)
 
 Text game
   Command                                           │ Description
@@ -180,18 +182,17 @@ Text game
   ──────────┼─────────┼───────┼───────┼───────
   Diluc     │ 0       │ 0     │ 0     │ 0
   Ragnar    │ 0       │ 0     │ 0     │ 0
-> ✓ Saved catalog to /tmp/p13/saves/catalog.json
+> ✓ Game saved to slot 'main' (/tmp/h1/data/saves/main.json): 3 character(s)
 > ✓ Removed Ragnar.
 >   ID │ Name   │ HP      │ ATK │ ARM │ RES │ SPD │ Vision │ Weapon   │ Rarity
   ───┼────────┼─────────┼─────┼─────┼─────┼─────┼────────┼──────────┼───────
   c1 │ Albedo │ 118/118 │ 21  │ 10  │ 19% │ 115 │ Geo    │ Sword    │ ★★★★★
   c2 │ Diluc  │ 137/137 │ 30  │ 9   │ 12% │ 94  │ Pyro   │ Claymore │ ★★★★★
 · 2 character(s). 'show <id>' for details.
-> ✓ Loaded 3 character(s) from /tmp/p13/saves/catalog.json
+> ✓ Loaded 2 character(s) from /tmp/h1/data/saves/autosave.json (saved 2026-12-03 22:36:04)
 >   ID │ Name   │ HP      │ ATK │ ARM │ RES │ SPD │ Vision │ Weapon   │ Rarity
   ───┼────────┼─────────┼─────┼─────┼─────┼─────┼────────┼──────────┼───────
   c1 │ Albedo │ 118/118 │ 21  │ 10  │ 19% │ 115 │ Geo    │ Sword    │ ★★★★★
   c2 │ Diluc  │ 137/137 │ 30  │ 9   │ 12% │ 94  │ Pyro   │ Claymore │ ★★★★★
-  c3 │ Ragnar │ 160/160 │ 20  │ 10  │ 0%  │ 100 │        │ Claymore │
-· 3 character(s). 'show <id>' for details.
+· 2 character(s). 'show <id>' for details.
 > 

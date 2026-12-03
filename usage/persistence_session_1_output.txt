@@ -1,0 +1,85 @@
+=== Characters catalog & text game (database: offline samples) ===
+· Type 'help' to list commands, 'exit' to quit.
+>   albedo/icon-big: downloaded 0.1 KB -> /tmp/demo/cache/images/characters/albedo/icon-big.png
+  albedo/card: downloaded 0.1 KB -> /tmp/demo/cache/images/characters/albedo/card.png
+! albedo/gacha-splash: 404 (offline sample not found) for https://genshin.jmp.blue/characters/albedo/gacha-splash
+  bennett/icon-big: downloaded 0.1 KB -> /tmp/demo/cache/images/characters/bennett/icon-big.png
+  bennett/card: downloaded 0.1 KB -> /tmp/demo/cache/images/characters/bennett/card.png
+! bennett/gacha-splash: 404 (offline sample not found) for https://genshin.jmp.blue/characters/bennett/gacha-splash
+✓ Portraits: 4 downloaded, 0 already in cache, 2 failed — /tmp/demo/cache/images
+! Could not download: albedo/gacha-splash, bennett/gacha-splash
+>   albedo/icon-big: from cache -> /tmp/demo/cache/images/characters/albedo/icon-big.png
+✓ Portraits: 0 downloaded, 1 already in cache — /tmp/demo/cache/images
+> Albedo  ★★★★★
+  Kreideprinz · Geo · Sword
+  HP             ████████████████████ 129/129
+  ATK            21
+  ARM            10
+  RES            14%
+  SPD            112
+  CRIT           10%
+  Nation         Mondstadt
+  Affiliation    Knights of Favonius
+  Birthday       09-13
+  Source         api
+  Talents:
+    - Favonius Bladework - Weiss — Normal attack
+    - Abiogenesis: Solar Isotoma — Skill
+    - Rite of Progeniture: Tectonic Tide — Burst
+    - Calcite Might — Passive
+    - Homuncular Nature — Passive
+    - Flash of Genius — Passive
+  Constellations:
+    - C1 Flower of Eden
+    - C2 Opening of Phanerozoic
+    - C3 Grace of Helios
+    - C4 Descent of Divinity
+    - C5 Tide of Hadaen
+    - C6 Dust of Purification
+  A genius known as the Kreideprinz, he is the Chief Alchemist and Captain of
+  the Investigation Team of the Knights of Favonius.
+  ↗ Portrait file /tmp/demo/cache/images/characters/albedo/icon-big.png
+  ↗ icon-big     https://genshin.jmp.blue/characters/albedo/icon-big
+  ↗ card         https://genshin.jmp.blue/characters/albedo/card
+  ↗ gacha-splash https://genshin.jmp.blue/characters/albedo/gacha-splash
+· Combat stats are rolled by rarity; 'db create' rolls them again.
+>   Cache     │ Files │ Size   │ Hits / downloads │ Folder
+  ──────────┼───────┼────────┼──────────────────┼──────────────────────────────
+  Portraits │ 4     │ 0.5 KB │ 2 / 4            │ /tmp/demo/cache/images
+> ✓ Imported: Ragnar [c1], Elowen [c2], Kael [c3], Grimtooth [c4]
+> ✓ Created Diluc as [c5] — Diluc [HP: 140/140, Armor: 14, Attack: 21]
+> ✓ Game saved to slot 'main' (/tmp/demo/data/saves/main.json): 5 character(s)
+> ✓ The battle begins! Type 'help' for actions, 'status' to look around.
+— Turn 1 —
+Turn 1 — in progress
+  Your team:
+  # │ Hero     │ HP      │ ATK │ ARM │ RES │ SPD │ Effects
+  ──┼──────────┼─────────┼─────┼─────┼─────┼─────┼────────
+  1 │   Ragnar │ 170/170 │ 18  │ 14  │ 5%  │ 85  │
+  2 │ > Diluc  │ 140/140 │ 21  │ 14  │ 17% │ 106 │
+  Enemies:
+  # │ Enemy       │ HP      │ ATK │ ARM │ RES │ SPD │ Effects
+  ──┼─────────────┼─────────┼─────┼─────┼─────┼─────┼────────
+  1 │   Grimtooth │ 260/260 │ 30  │ 10  │ 30% │ 70  │
+  Order          Diluc@47.17 → Ragnar@58.82 → Grimtooth@71.43 → Diluc@141.51 →
+                 Ragnar@176.47 → Grimtooth@214.29
+  Turn of        Diluc
+  Abilities:
+    - 1) Tempered Sword
+    - 2) Searing Onslaught
+    - 3) Dawn
+battle> Diluc attacks Grimtooth for 15 damage CRIT! (target HP: 245/260).
+· Turn 1 · Ragnar's action (HP 170/170) · enemies: 1) Grimtooth 245/260
+battle> Ragnar attacks Grimtooth for 5 damage (target HP: 240/260).
+Grimtooth attacks Diluc for 13 damage (target HP: 127/140).
+— Turn 2 —
+· Turn 2 · Diluc's action (HP 127/140) · enemies: 1) Grimtooth 240/260
+battle> Turn 1
+  Time  │ Actor     │ Action │ Target    │ Amount │ Details
+  ──────┼───────────┼────────┼───────────┼────────┼──────────────────────────────────────────
+  47.17 │ Diluc     │ attack │ Grimtooth │ 15     │ 32 physical CRIT -10 armor -6 resist = 15
+  58.82 │ Ragnar    │ attack │ Grimtooth │ 5      │ 18 physical -10 armor -2 resist = 5
+  71.43 │ Grimtooth │ attack │ Diluc     │ 13     │ 30 physical -14 armor -3 resist = 13
+Turn 2
+  (empty)
+battle> 

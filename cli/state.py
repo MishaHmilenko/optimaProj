@@ -12,7 +12,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from core.game import DEFAULT_CONFIG, Battle, Character, CombatStatistics, Game, GameConfig, Item
-from data import BattleRepository, ProfileRepository, Repository, ResultsRepository
+from data import BattleRepository, ProfileRepository, Repository, ResultsRepository, SaveRepository
+from infra import CachingHttpClient
 from services import GenshinService
 
 from .framework import CommandError
@@ -116,13 +117,40 @@ class CharactersContext:
     battles: BattleRepository = field(default_factory=BattleRepository)
     results: ResultsRepository = field(default_factory=lambda: ResultsRepository("saves/results.json"))
     stats: CombatStatistics = field(default_factory=CombatStatistics)
-    save_path: str = "saves/catalog.json"
-    battle_path: str = "saves/battle.json"
+    saves: SaveRepository = field(default_factory=lambda: SaveRepository("saves"))
+    #: slot used by `save` / `load` without arguments
+    default_slot: str = "main"
+    #: disk cache of API responses (None in offline mode)
+    api_cache: CachingHttpClient | None = None
     profiles: ProfileRepository = field(default_factory=ProfileRepository)
     config: GameConfig = DEFAULT_CONFIG
     config_path: str = ""
     #: the most recent battle (running or finished) - for `game log`
     last_battle: Battle | None = None
+    #: the battle being fought right now (saved together with the catalog)
+    active_battle: Battle | None = None
+
+    def catalog_entries(self) -> dict:
+        catalog = self.catalog
+        return {
+            "characters": list(catalog.unique_entries(catalog.characters)),
+            "items": list(catalog.unique_entries(catalog.items)),
+            "abilities": list(catalog.unique_entries(catalog.abilities)),
+        }
+
+    def save_game(self, target: str, kind: str = "manual"):
+        return self.saves.save(target, battle=self.active_battle, kind=kind, **self.catalog_entries())
+
+    def restore_catalog(self, loaded) -> None:
+        catalog = self.catalog
+        catalog.clear()
+        for key, ability in loaded.abilities:
+            catalog.add_ability(ability, display_id=key)
+        for key, item in loaded.items:
+            catalog.add_item(item, display_id=key)
+        for key, character in loaded.characters:
+            catalog.add_character(character, display_id=key)
+        catalog.dirty = False
 
     def __post_init__(self) -> None:
         # Observer: statistics are one more subscriber to game events.

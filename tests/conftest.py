@@ -44,10 +44,17 @@ def stat_generator():
 
 
 @pytest.fixture
-def genshin_service(genshin_api, stat_generator):
+def image_cache(file_http_client, tmp_path):
+    from infra import ImageCache
+
+    return ImageCache(file_http_client, tmp_path / "cache" / "images")
+
+
+@pytest.fixture
+def genshin_service(genshin_api, stat_generator, image_cache):
     from services import GenshinMapper, GenshinService
 
-    return GenshinService(genshin_api, GenshinMapper(stat_generator))
+    return GenshinService(genshin_api, GenshinMapper(stat_generator), image_cache)
 
 
 # -- CLI ---------------------------------------------------------------------------

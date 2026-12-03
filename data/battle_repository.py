@@ -13,6 +13,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from core.game import Battle, BattleResult, EnemyAI, Game, GameConfig, Turn
+from infra import read_json, write_json
 
 from . import game_serializer
 
@@ -24,7 +25,7 @@ class BattleRepository:
     their effects and cooldowns, the speed timeline, whose action is
     pending and the whole turn history."""
 
-    def save(self, path: str, battle: Battle) -> None:
+    def to_dict(self, battle: Battle) -> dict:
         heroes = [(f"h{i}", c) for i, c in enumerate(battle.heroes, start=1)]
         enemies = [(f"e{i}", c) for i, c in enumerate(battle.enemies, start=1)]
         pending = battle.current_hero
@@ -37,14 +38,12 @@ class BattleRepository:
             "history": [turn.to_dict() for turn in battle.history],
             "catalog": game_serializer.catalog_to_dict(heroes + enemies, [], []),
         }
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        Path(path).write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        return payload
 
-    def load(self, path: str, game: Game, ai: EnemyAI | None = None,
-             rng: random.Random | None = None) -> Battle:
-        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    def from_dict(self, payload: dict, game: Game, ai: EnemyAI | None = None,
+                  rng: random.Random | None = None, source: str = "battle") -> Battle:
         if payload.get("version") != FORMAT_VERSION:
-            raise ValueError(f"{path}: unsupported battle save format (version {payload.get('version')})")
+            raise ValueError(f"{source}: unsupported battle save format (version {payload.get('version')})")
         characters, _, _ = game_serializer.catalog_from_dict(payload["catalog"])
         heroes = [c for key, c in characters if key.startswith("h")]
         enemies = [c for key, c in characters if key.startswith("e")]
@@ -57,6 +56,23 @@ class BattleRepository:
             pending_time=payload.get("pending_time"),
         )
         return battle
+
+    @staticmethod
+    def summary(payload: dict) -> str:
+        """'turn 3: Hero vs Orc' without building the battle."""
+        characters, _, _ = game_serializer.catalog_from_dict(payload.get("catalog", {}))
+        side = lambda prefix: ", ".join(c.name for key, c in characters if key.startswith(prefix))
+        turns = payload.get("history", [])
+        turn = turns[-1].get("number", len(turns)) if turns else 1
+        return f"turn {turn}: {side('h')} vs {side('e')}"
+
+    def save(self, path: str, battle: Battle) -> None:
+        write_json(path, self.to_dict(battle), backup=True)
+
+    def load(self, path: str, game: Game, ai: EnemyAI | None = None,
+             rng: random.Random | None = None) -> Battle:
+        payload, _ = read_json(path)
+        return self.from_dict(payload, game, ai, rng, source=path)
 
 
 class ResultsRepository:
@@ -72,15 +88,12 @@ class ResultsRepository:
     def all(self) -> list[BattleResult]:
         if not self._path.is_file():
             return []
-        raw = json.loads(self._path.read_text(encoding="utf-8"))
+        raw, _ = read_json(self._path)
         return [BattleResult(**entry) for entry in raw]
 
     def append(self, result: BattleResult) -> None:
         results = self.all() + [result]
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        self._path.write_text(
-            json.dumps([asdict(r) for r in results], ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        write_json(self._path, [asdict(r) for r in results], backup=True)
 
 
 class ConfigRepository:
@@ -94,5 +107,4 @@ class ConfigRepository:
         return GameConfig.from_dict(raw)
 
     def save(self, path: str, config: GameConfig) -> None:
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        Path(path).write_text(json.dumps(config.to_dict(), indent=2), encoding="utf-8")
+        write_json(path, config.to_dict())

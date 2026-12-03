@@ -44,6 +44,7 @@ class BattleSession:
                  f"(HP {hero.health}/{hero.max_health}{'; ' + effects if effects else ''}) · enemies: {enemies}")
 
     def finish(self, cli: CLI) -> None:
+        self.ctx.active_battle = None
         result = self.battle.result()
         cli.display(result)
         self.ctx.results.append(result)
@@ -51,6 +52,8 @@ class BattleSession:
         cli.pop_mode()
 
     def close(self) -> None:
+        if self.ctx.active_battle is self.battle:
+            self.ctx.active_battle = None
         self.battle.close()
 
 
@@ -165,15 +168,15 @@ class FleeCommand(_BattleCommand):
 
 class BattleSaveCommand(_BattleCommand):
     name = "save"
-    usage = "[path.json]"
-    description = "save the battle to continue later with 'game resume'"
+    usage = "[slot | path.json]"
+    description = "save the game with this battle (continue later: 'continue' / 'game resume')"
     takes_turn = False
 
     def execute(self, args: Args, cli: CLI) -> None:
-        path = args.arg(0, self._session.ctx.battle_path)
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        self._session.ctx.battles.save(path, self.battle)
-        cli.success(f"Battle saved to {path}")
+        ctx = self._session.ctx
+        info = ctx.save_game(args.arg(0, ctx.default_slot))
+        ctx.catalog.dirty = False
+        cli.success(f"Battle saved to slot '{info.slot}' ({info.path}) — {info.battle}")
 
 
 class BattleStrategy(ICommandStrategy):
@@ -204,11 +207,13 @@ def show_history(cli: CLI, battle: Battle, args: Args) -> None:
         cli.display(turn)
 
 
-def enter_battle(cli: CLI, ctx: CharactersContext, battle: Battle) -> None:
+def enter_battle(cli: CLI, ctx: CharactersContext, battle: Battle, resumed: bool = False) -> None:
     session = BattleSession(ctx, battle)
     ctx.last_battle = battle
+    ctx.active_battle = battle
     cli.push_mode(Mode("battle", "battle> ", [BattleStrategy(session)], on_leave=session.close))
-    cli.success("The battle begins! Type 'help' for actions, 'status' to look around.")
+    cli.success("The battle continues!" if resumed else
+                "The battle begins! Type 'help' for actions, 'status' to look around.")
     battle.start()  # faster enemies may act before the first hero
     if battle.is_over:
         session.finish(cli)
@@ -286,19 +291,39 @@ class StartCommand(_GameCommand):
         return enemies
 
 
+def resume_battle(ctx: CharactersContext, rng: random.Random | None):
+    """Builds the battle from a saved payload and enters battle mode."""
+    rng = rng or random.Random()
+
+    def resume(cli: CLI, payload: dict, source: str) -> None:
+        battle = ctx.saves.battles.from_dict(payload, Game(cli.as_displayer()), EnemyAI(rng), rng, source)
+        enter_battle(cli, ctx, battle, resumed=True)
+
+    return resume
+
+
 class ResumeCommand(_GameCommand):
     name = "resume"
-    usage = "[path.json]"
-    description = "continue a saved battle"
+    usage = "[slot | path.json]"
+    description = "continue a saved battle (default: the newest save that has one)"
 
     def execute(self, args: Args, cli: CLI) -> None:
         if cli.mode.name == "battle":
             raise CommandError("A battle is already running.")
-        path = args.arg(0, self._ctx.battle_path)
-        if not Path(path).is_file():
-            raise CommandError(f"No saved battle at {path}")
-        battle = self._ctx.battles.load(path, Game(cli.as_displayer()), EnemyAI(self._rng), self._rng)
-        enter_battle(cli, self._ctx, battle)
+        target = args.arg(0)
+        if target is None:
+            latest = self._ctx.saves.latest(with_battle=True)
+            if latest is None:
+                raise CommandError("No saved battle. Use 'save' during a battle.")
+            target = str(latest.path)
+        try:
+            loaded = self._ctx.saves.load(target)
+        except FileNotFoundError:
+            raise CommandError(f"No such file or save slot: {target}") from None
+        if not loaded.battle:
+            raise CommandError(f"Save '{loaded.info.slot}' has no unfinished battle.")
+        cli.info(f"Resuming {loaded.info.battle} from '{loaded.info.slot}' (saved {loaded.info.when}).")
+        resume_battle(self._ctx, self._rng)(cli, loaded.battle, str(loaded.info.path))
 
 
 class ResultsCommand(_GameCommand):

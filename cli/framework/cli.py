@@ -47,6 +47,7 @@ class CLI:
         self._modes: list[Mode] = [Mode("main")]
         self._running = False
         self._builtins = StaticStrategy("builtin", "General", self._builtin_commands())
+        self._listeners: list = []
 
     # -- strategies & modes ---------------------------------------------------------
 
@@ -63,6 +64,11 @@ class CLI:
                     raise ValueError(f"Command '{name}' is already registered")
         self.mode.strategies.append(strategy)
         return self
+
+    def on_command(self, listener) -> None:
+        """Observer: listener(cli, args) runs after every successful command
+        (used by the autosave)."""
+        self._listeners.append(listener)
 
     def remove_strategy(self, name: str) -> None:
         self.mode.strategies = [s for s in self.mode.strategies if s.name != name]
@@ -117,6 +123,8 @@ class CLI:
             message = exc.args[0] if isinstance(exc, KeyError) and exc.args else str(exc)
             self.error(str(message))
             return False
+        for listener in self._listeners:
+            listener(self, args)
         return True
 
     def run(self, banner: str = "") -> None:

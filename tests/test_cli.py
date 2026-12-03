@@ -397,7 +397,7 @@ def test_save_without_path_uses_default_location(chars):
 
     out = chars.run("save")
 
-    assert "catalog.json" in out
+    assert "slot 'main'" in out and "main.json" in out
     assert chars.run("load").count("Loaded 1") == 1
 
 

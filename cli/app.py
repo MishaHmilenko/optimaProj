@@ -7,6 +7,7 @@ which strategies the CLI facade is parametrised with.
     python3 main.py --text                  structured text editor
     python3 main.py --chars --offline ls    run one command and exit
     python3 main.py --chars --continue      continue from the last save
+    python3 main.py --gui [--offline]       graphical window (PyQt6)
 
 Files live in the OS application folders (see infra/app_paths.py);
 `--home DIR` keeps everything in one folder instead.
@@ -38,7 +39,8 @@ from .strategies import (
 from .text_cli import TextDocumentStrategy, TextNavigator
 
 SAMPLES_DIR = Path(__file__).resolve().parent.parent / "samples" / "genshin"
-MODES = {"chars": "characters catalog and text game", "text": "structured text document"}
+MODES = {"chars": "characters catalog and text game", "text": "structured text document",
+         "gui": "graphical window (cards + game)"}
 
 
 def build_genshin_service(offline: bool, rng: random.Random | None = None,
@@ -113,6 +115,8 @@ def parse_startup(argv: list[str]) -> argparse.Namespace:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--chars", "--characters", "-c", dest="mode", action="store_const", const="chars")
     group.add_argument("--text", "-t", dest="mode", action="store_const", const="text")
+    group.add_argument("--gui", "-g", dest="mode", action="store_const", const="gui",
+                       help="graphical window (PyQt6): character cards + game console")
     parser.add_argument("--offline", action="store_true", help="use bundled samples instead of the API")
     parser.add_argument("--load", metavar="SLOT|PATH", help="load a save at start")
     parser.add_argument("--continue", dest="resume", action="store_true",
@@ -142,6 +146,16 @@ def main(argv: list[str] | None = None, console: IConsole | None = None) -> int:
         except CommandError as exc:
             print(exc)
             return 1
+
+    if mode == "gui":
+        try:
+            from gui.qt.app import run_gui
+        except ImportError as exc:
+            print(f"The GUI needs PyQt6: pip install PyQt6 ({exc})")
+            return 1
+        return run_gui(offline=options.offline, home=options.home, seed=options.seed,
+                       config_path=options.config, saves=options.saves, autosave=options.autosave,
+                       resume=options.resume)
 
     if mode == "text":
         cli, _ = build_text_cli(console)

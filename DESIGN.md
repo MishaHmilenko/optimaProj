@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | Автор | Хміленко М. |
-| Версія | 1.5 (практичне 13 — командний інтерфейс; 14 — бізнес-логіка; 15 — постійність інформації) |
-| Мова / середовище | Python 3.10+, без сторонніх залежностей (pytest — лише для тестів) |
-| Статус | CLI, бізнес-логіку й збереження фіналізовано; графічний інтерфейс — наступні практичні |
+| Версія | 1.6 (практичне 13 — командний інтерфейс; 14 — бізнес-логіка; 15 — постійність; 16 — графічний інтерфейс) |
+| Мова / середовище | Python 3.10+; PyQt6 — лише для графічного інтерфейсу, pytest — для тестів |
+| Статус | CLI, бізнес-логіка, збереження й графічний інтерфейс (PyQt6) |
 
 ## 1. Огляд
 
@@ -45,7 +45,7 @@ flowchart LR
     subgraph UI["Користувацький інтерфейс"]
         CLI["cli/ (консоль)"]
         FM["fileman/ (TUI)"]
-        GUI["gui/ (майбутнє)"]
+        GUI["gui/ (PyQt6, MVVM)"]
     end
     SVC["services/<br/>GenshinService, Mapper,<br/>CharacterSheetBuilder"]
     DATA["data/<br/>SaveRepository, BattleRepository,<br/>ResultsRepository"]
@@ -54,7 +54,7 @@ flowchart LR
 
     CLI --> SVC & DATA & CORE & INFRA
     FM --> CORE
-    GUI -.-> SVC & CORE
+    GUI --> CLI & SVC & DATA
     SVC --> CORE & INFRA
     DATA --> CORE & INFRA
     CORE --> INFRA
@@ -68,6 +68,7 @@ flowchart LR
 | `services` | Фасад над базою (`GenshinService` з кешем), DTO → `CharacterProfile`, `CharacterCard` для GUI, лист персонажа |
 | `data` | JSON: слоти сейвів (каталог + бій), документ, результати, `GameConfig`, кастомні профілі персонажів (розділ 6) |
 | `cli` | Консольний інтерфейс (цей документ, розділ 3) |
+| `gui` | Графічний інтерфейс (розділ 7): ViewModels без Qt + Views на PyQt6 |
 | `fileman` | Повноекранний файловий менеджер (практичне 12) |
 
 ### 2.1 Модель даних (основне)
@@ -373,7 +374,7 @@ class HealAllCommand(Command):
 
 ## 4. Тестування
 
-* `pytest` — 417 тестів; CLI тестується наскрізно через `BufferConsole` (скриптовані відповіді
+* `pytest` — 435 тестів; CLI тестується наскрізно через `BufferConsole` (скриптовані відповіді
   діалогам, перевірка виводу конкретної команди) і офлайн-клієнт API (`FileHttpClient`).
 * `tests/test_cli.py` — парсер, `Args`, фасад, групи, режими, віджети, діалоги, команди каталогу.
 * `tests/test_remote_cli.py` — `db …`, посилання на графіку, `sheet`, збереження персонажів із бази.
@@ -381,6 +382,7 @@ class HealAllCommand(Command):
 * `tests/test_business_logic.py` — формули шкоди (таблиця прикладів з 5.3), ефекти, порядок за швидкістю,
   кулдауни, стан, DoT, збереження/відновлення бою, `GameConfig`, профілі з API та з файлів, `CharacterCard`.
 * `tests/test_persistence.py` — збереження та кеш (розділ 6.8).
+* `tests/test_gui_viewmodels.py`, `tests/test_gui_qt.py` — графічний інтерфейс (розділ 7.5).
 * `usage/*_session.txt` + `*_output.txt` — записані демонстраційні сесії:
   `python3 main.py --chars --offline --seed 13 < usage/catalog_session.txt`,
   `python3 main.py --chars --offline --seed 5 < usage/battle_session.txt` (імпорт героїв, бій, історія,
@@ -1040,7 +1042,198 @@ sequenceDiagram
 сейв, бій, вихід посеред бою) і `usage/persistence_session_2.txt` (`continue` повертає в той самий бій,
 слоти, повторні портрети з кешу).
 
-## 7. Відомі обмеження й подальші кроки
+## 7. Графічний інтерфейс (практичне 16)
+
+Нативний віконний застосунок на **PyQt6** (Qt 6), як радить завдання для Python. Він має
+дві вкладки — по одній для кожної теми:
+
+* **«Каталог»** — прокручуваний список *карток* персонажів. На картці: портрет із кешу
+  практичного 15, ім'я, зірки рідкісності, титул, стихія · зброя · регіон і смуги характеристик.
+  Праворуч — панель деталей (великий портрет, усі поля, таланти, опис, кнопка «Додати до моїх
+  персонажів»). Згори — джерело (база API / мої персонажі), пошук і сортування.
+* **«Гра»** — вікно працює як консоль гри: текстове поле з виводом основного циклу, рядок команди
+  з історією (↑/↓), кнопки швидких дій (змінюються в бою) і панель **сейвів**: список слотів,
+  «Зберегти», «Завантажити», «Продовжити останній», «Видалити».
+
+```
+python3 main.py --gui --offline           # зразки з репозиторію, без мережі
+python3 main.py --gui                     # живе API genshin.jmp.blue
+python3 main.py --gui --continue --home /tmp/demo
+```
+
+| Каталог (база) | Мої персонажі | Гра й сейви |
+|---|---|---|
+| ![Каталог](docs/gui/catalog.png) | ![Мої персонажі](docs/gui/my_characters.png) | ![Гра](docs/gui/game.png) |
+
+Скриншоти генеруються скриптом `QT_QPA_PLATFORM=offscreen python3 -m gui.qt.screenshots docs/gui`.
+
+### 7.1 Модель роботи: MVVM
+
+```mermaid
+flowchart LR
+    subgraph View["View (gui/qt, PyQt6)"]
+        MW[MainWindow<br/>QTabWidget]
+        CV[CatalogView<br/>QScrollArea + CardWidget]
+        GV[GameView<br/>QPlainTextEdit, кнопки,<br/>SavesPanel]
+    end
+    subgraph VM["ViewModel (gui/viewmodels, без Qt)"]
+        CVM[CatalogViewModel]
+        GVM[GameViewModel]
+        GC[GuiConsole : IConsole]
+    end
+    subgraph Model["Model (існуючі шари)"]
+        SVC[GenshinService<br/>+ ImageCache]
+        CARD[CharacterCardFactory]
+        CLI[CLI facade<br/>+ стратегії команд]
+        SAVES[SaveRepository]
+    end
+    MW --> CV & GV
+    CV -- "set_filter / set_source / add_to_catalog" --> CVM
+    CVM -- "cards_changed / status_changed / busy_changed" --> CV
+    GV -- "execute / save / load / continue_game" --> GVM
+    GVM -- "mode_changed / saves_changed" --> GV
+    GC -- "line_written / line_replaced" --> GV
+    GV -- "ask() = QInputDialog" --> GC
+    CVM --> SVC & CARD
+    CVM -- "db create" --> GVM
+    GVM --> CLI & SAVES
+    CLI --> GC
+```
+
+* **View** знає лише свою ViewModel: підписується на її події (`gui/observable.py: Event`) і
+  викликає її команди. Логіки гри чи каталогу у віджетах немає.
+* **ViewModel** — чистий Python без імпорту Qt. Тримає стан екрана (картки, фільтр, режим,
+  список сейвів, історію команд) і повідомляє про зміни подіями. Тому вся поведінка GUI
+  перевіряється тестами без вікна (`tests/test_gui_viewmodels.py`).
+* **Model** — існуючі шари без змін. GUI не дублює гру: `GameViewModel` виконує ті самі команди
+  через фасад `CLI` (практичне 13). `GuiConsole` — ще одна реалізація `IConsole`: рядки, які
+  друкує основний цикл, ідуть у подію, а питання діалогів CLI (`create`, `game start`, `flee`)
+  стають `QInputDialog` / `QMessageBox`. Автосейв, правила бою й сейви працюють так само,
+  як у консолі.
+
+Додатково використано **event-driven** модель Qt (сигнали `clicked`, `textChanged`,
+`returnPressed`, `currentIndexChanged` підключено до команд ViewModel).
+
+### 7.2 Компоненти вікна
+
+```mermaid
+classDiagram
+    direction TB
+    class MainWindow {
+        QTabWidget tabs
+        statusBar
+    }
+    class CatalogView {
+        QComboBox source
+        QLineEdit search
+        QComboBox sort
+        QPushButton reload
+        QProgressBar progress
+        QScrollArea list
+        show_cards(items)
+        load()
+    }
+    class CardWidget {
+        QLabel portrait
+        QLabel name and stars
+        QLabel title, info
+        StatBarWidget x4
+        clicked(item)
+    }
+    class DetailsPanel {
+        QLabel picture
+        QLabel table
+        QPushButton add
+    }
+    class GameView {
+        QLabel mode
+        QPlainTextEdit output
+        QHBoxLayout quick actions
+        CommandLine input
+        ask(prompt)
+    }
+    class SavesPanel {
+        QListWidget slots
+        QLineEdit slot
+        QPushButton save, load, continue, delete
+    }
+    class CatalogViewModel {
+        source, filter_text, sort, busy, status
+        visible: CardItem[]
+        fetch_database(progress)
+        show(result) / fail(error)
+        reload_mine()
+        add_to_catalog(item)
+    }
+    class GameViewModel {
+        mode, prompt, actions, history
+        execute(line)
+        save(slot) / load(slot) / continue_game() / delete(slot)
+        previous() / next()
+    }
+    class CardItem {
+        key
+        card: CharacterCard
+        image_path
+        source
+    }
+    MainWindow *-- CatalogView
+    MainWindow *-- GameView
+    CatalogView *-- "0..*" CardWidget
+    CatalogView *-- DetailsPanel
+    GameView *-- SavesPanel
+    CatalogView --> CatalogViewModel
+    GameView --> GameViewModel
+    CardWidget --> CardItem
+    CatalogViewModel --> CardItem
+```
+
+| Елемент інтерфейсу | Віджет Qt | Звідки дані |
+|---|---|---|
+| Картка персонажа | `QFrame` з `QLabel` (портрет), `QLabel` (ім'я, зірки кольору рідкісності), власний `StatBarWidget` (`paintEvent`) | `CharacterCard` (практичне 14): `stars`, `rarity_color`, `element_color`, `stats[].ratio` |
+| Портрет | `QPixmap` з локального файла | `ImageCache` (практичне 15). Якщо файла немає — коло кольору стихії з ініціалами |
+| Прокручуваний список | `QScrollArea` + `QVBoxLayout` | `CatalogViewModel.visible` (фільтр + сортування) |
+| Консоль гри | `QPlainTextEdit` (моноширинний, лише читання) | `GuiConsole.line_written` / `line_replaced` (прогрес-бари перезаписують рядок) |
+| Рядок команди | `QLineEdit` з ↑/↓ | `GameViewModel.execute`, `history` |
+| Швидкі дії | `QPushButton`, перебудовуються при зміні режиму | `GameViewModel.actions` (головне меню / бій) |
+| Сейви | `QListWidget` + кнопки | `SaveRepository.list()`; дії — команди `save`, `load`, `continue`, видалення |
+| Питання діалогів | `QInputDialog.getText`, `QMessageBox` | `GuiConsole.read()` → `ask(prompt)` |
+
+### 7.3 Робота з мережею без «зависання» вікна
+
+Завантаження бази — це по одному запиту на персонажа плюс портрет. Тому
+`CatalogViewModel.fetch_database()` не змінює стан екрана й виконується у фоновому потоці
+(`gui/qt/worker.py`: `QThreadPool` + `QRunnable`). Прогрес і результат повертаються сигналами Qt,
+які доставляються в UI-потік (queued connection). Там `show(result)` оновлює стан і
+кидає `cards_changed`. Поки триває завантаження, кнопки «Оновити» й «Додати» вимкнені, а
+`QProgressBar` показує `slug i/n`. Помилка (наприклад, HTTP 521) потрапляє в рядок статусу
+з порадою запустити `--offline`. Портрети з кешу при повторному завантаженні не запитуються.
+
+### 7.4 Поведінка, специфічна для вікна
+
+* `exit` у вікні не закриває програму, а підказує закрити вікно: прогрес уже збережено автосейвом.
+* У бою кнопки «Завантажити» й «Продовжити» вимкнені, а «Зберегти» стає «Зберегти бій».
+* Подвійний клік по сейву завантажує його. Вибір сейву підставляє назву слота в поле збереження.
+* Після команд, що змінюють каталог (`db create`, `import`, `load`…), вкладка «Мої персонажі»
+  оновлюється сама (подія `catalog_changed`).
+* `--continue` у GUI відкриває вкладку «Гра» й одразу продовжує останній сейв.
+
+### 7.5 Перевірка
+
+* `tests/test_gui_viewmodels.py` (15 тестів, без Qt):
+  * картки з портретами й короткою інформацією;
+  * портрети завантажуються лише один раз;
+  * фільтр і сортування, прогрес, помилка завантаження;
+  * додавання персонажа через CLI (з автосейвом), кастомні персонажі без картинки;
+  * вивід консолі й режими, відповіді діалогів;
+  * кнопки сейвів, блокування під час бою;
+  * `exit`, історія команд, прогрес-бар в одному рядку, підказка про останній сейв.
+* `tests/test_gui_qt.py` (3 тести, Qt offscreen, пропускаються без PyQt6): картка на кожного
+  персонажа й панель деталей, пошук, команди, кнопки бою та збереження через кнопку.
+* Вікно запущено на macOS (платформа cocoa): каталог завантажується у фоні й показує портрети
+  з кешу.
+
+## 8. Відомі обмеження й подальші кроки
 
 * Публічне API `genshin.jmp.blue` періодично недоступне (під час написання повертало HTTP 521) —
   для роботи та тестів є `--offline` зі зразками в `samples/genshin` (у тому числі невеликі PNG-портрети
@@ -1049,6 +1242,8 @@ sequenceDiagram
   можуть перезаписати автосейв один одного (останній запис виграє; блокування файлів не реалізовано).
 * Текстовий режим (`--text`) використовує старі функції команд через адаптер `FunctionCommand`
   і друкує напряму в stdout; при переході на GUI їх варто перевести на `cli.display`.
-* Наступний крок — GUI: реалізація `IRenderer` і `IConsole` для вікна, ViewModel поверх `CharacterCard`,
-  повторне використання всіх стратегій.
+* GUI показує таблиці бою моноширинним текстом (як консоль); графічне поле бою з портретами —
+  можливе розширення поверх тих самих ViewModel.
+* Справжні портрети API в офлайн-зразках замінено згенерованими заглушками (API недоступне);
+  онлайн завантажуються справжні PNG/WEBP, Qt показує обидва формати.
 * Можливі розширення правил: елементальні реакції між двома стихіями, енергія для ульт, щити.

@@ -1,12 +1,13 @@
-# OOP course project — characters catalog & text game (practicals 13–15: CLI, business logic, persistence)
+# OOP course project — characters catalog & text game (practicals 13–16: CLI, business logic, persistence, GUI)
 
-Design document: **[DESIGN.md](DESIGN.md)** — architecture, console interface (section 3) and business logic with all game formulas (section 5), persistence: saves, autosave, portrait cache (section 6).
+Design document: **[DESIGN.md](DESIGN.md)** — architecture, console interface (section 3) and business logic with all game formulas (section 5), persistence: saves, autosave, portrait cache (section 6), the PyQt6 GUI (section 7).
 Earlier practicals: [BEHAVIORAL_PATTERNS.md](BEHAVIORAL_PATTERNS.md) (11), [PATTERNS.md](PATTERNS.md) (9),
 [FILEMAN.md](FILEMAN.md) (12, `python3 files.py`).
 
 ## Run
 
-    pip install -r requirements.txt            # only needed for the tests
+    pip install -r requirements.txt            # PyQt6 (GUI) + pytest
+    python3 main.py --gui --offline            # graphical window: character cards + game console
     python3 main.py                            # choose a mode in a dialog
     python3 main.py --chars                    # live API: https://genshin.jmp.blue
     python3 main.py --chars --offline          # bundled samples in samples/genshin (no network)
@@ -41,6 +42,12 @@ Recorded sessions (input and output) are in `usage/`:
     python3 main.py --chars --offline --seed 5 --home /tmp/demo < usage/persistence_session_1.txt
     python3 main.py --chars --offline --seed 5 --home /tmp/demo < usage/persistence_session_2.txt   # 2nd run
 
+## GUI
+
+![Catalog](docs/gui/catalog.png)
+
+![Game](docs/gui/game.png)
+
 ## Tests
 
     python3 -m pytest -q
@@ -53,6 +60,7 @@ Recorded sessions (input and output) are in `usage/`:
                Genshin API client + DTOs, IRenderer/IRenderable, IDisplayer
     services/  GenshinService (cached facade), mapper DTO -> CharacterProfile, CharacterCard (GUI view model)
     data/      JSON persistence: save slots (catalog + battle), results, game config, custom profiles
+    gui/       viewmodels/ (MVVM, no Qt), qt/ (PyQt6 views: catalog cards, game console + saves)
     cli/       framework/ (CLI facade, Args, Command, strategies, CLIGraphic, ConsoleRenderer),
                strategies/ (command categories), app.py (composition root)
     fileman/   full-screen file manager (practical 12)

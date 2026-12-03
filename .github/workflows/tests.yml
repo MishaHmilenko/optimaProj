@@ -25,4 +25,14 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
       - run: pip install -r requirements.txt
-      - run: python -m pytest -q
+      - name: Tests
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m pytest -q --tb=line -rfE 2>&1 | tee pytest.log || {
+            # failures as annotations: readable on the run page without signing in
+            grep -E "^(FAILED|ERROR) |^[^ ].*(Error|assert)" pytest.log | head -40 | while IFS= read -r line; do
+              echo "::error title=pytest::${line//$'\r'/}"
+            done
+            exit 1
+          }

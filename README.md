@@ -1,6 +1,6 @@
-# OOP course project — characters catalog & text game (practical 13: CLI)
+# OOP course project — characters catalog & text game (practicals 13–14: CLI, business logic)
 
-Design document: **[DESIGN.md](DESIGN.md)** (architecture + detailed description of the console interface).
+Design document: **[DESIGN.md](DESIGN.md)** — architecture, console interface (section 3) and business logic with all game formulas (section 5).
 Earlier practicals: [BEHAVIORAL_PATTERNS.md](BEHAVIORAL_PATTERNS.md) (11), [PATTERNS.md](PATTERNS.md) (9),
 [FILEMAN.md](FILEMAN.md) (12, `python3 files.py`).
 
@@ -14,24 +14,25 @@ Earlier practicals: [BEHAVIORAL_PATTERNS.md](BEHAVIORAL_PATTERNS.md) (11), [PATT
     python3 main.py --text                     # structured text documents
 
 Other options: `--load PATH` (load a catalog at start), `--saves DIR` (where saves/results go,
-default `saves/`), `--seed N` (reproducible stats and enemy moves).
+default `saves/`), `--seed N` (reproducible stats and enemy moves), `--config PATH` (game rules,
+e.g. `config/game.json`).
 
 ## Commands (characters mode) — `help` / `help <command>` inside the program
 
 | Category | Commands |
 |---|---|
-| Information | `ls [char\|item\|ability]`, `show <id>`, `sheet <id> [--toc] [--format …]`, `stats` |
+| Information | `ls [char\|item\|ability]`, `show <id>`, `card <id>`, `sheet <id> [--toc] [--format …]`, `stats` |
 | Actions | `create <char\|item\|ability>` (dialog), `add <char> <item\|ability>`, `act …`, `undo`, `rm <id>` |
-| Remote database | `db refresh`, `db chars`, `db weapons`, `db show <char\|weapon> <slug>`, `db create <slug>`, `db equip <char> <weapon>` |
-| Storage | `save [path]`, `load [path]` |
-| Text game | `game roster`, `game start [--team c1,c2] [--enemies c3\|random]`, `game resume`, `game results` |
-| In battle (`battle>`) | `status`, `attack [#]`, `skill <#\|name> [#]`, `heal [#]`, `defend`, `flee`, `save`, `back` |
+| Remote database | `db refresh`, `db chars`, `db weapons`, `db show <char\|weapon> <slug>`, `db card <slug>`, `db create <slug>`, `db equip <char> <weapon>` |
+| Storage | `save [path]`, `load [path]`, `import <profiles.json>` (custom characters, see `samples/profiles/heroes.json`) |
+| Text game | `game roster`, `game start [--team c1,c2] [--enemies c3\|random]`, `game resume`, `game results`, `game log`, `game config` |
+| In battle (`battle>`) | `status`, `attack [#]`, `skill <#\|name> [#]`, `heal [#]`, `defend`, `history [--last n\|--turn n]`, `flee`, `save`, `back` |
 | Everywhere | `help`, `back`, `exit` |
 
 Recorded sessions (input and output) are in `usage/`:
 
     python3 main.py --chars --offline --seed 13 < usage/catalog_session.txt
-    python3 main.py --chars --offline --seed 13 < usage/game_session.txt
+    python3 main.py --chars --offline --seed 5 --saves /tmp/saves < usage/battle_session.txt
 
 ## Tests
 
@@ -39,10 +40,11 @@ Recorded sessions (input and output) are in `usage/`:
 
 ## Layers
 
-    core/      game (characters, battle rules) + text systems
+    core/      game: combat formulas, effects, speed timeline, turns, battle loop, GameConfig,
+               CharacterProfile; text system
     infra/     HTTP clients, Genshin API client + DTOs, IRenderer/IRenderable, IDisplayer
-    services/  GenshinService (cached facade), mapper DTO -> core, character sheet
-    data/      JSON persistence: catalog, battle state, battle results
+    services/  GenshinService (cached facade), mapper DTO -> CharacterProfile, CharacterCard (GUI view model)
+    data/      JSON persistence: catalog, battle state, results, game config, custom profiles
     cli/       framework/ (CLI facade, Args, Command, strategies, CLIGraphic, ConsoleRenderer),
                strategies/ (command categories), app.py (composition root)
     fileman/   full-screen file manager (practical 12)
@@ -52,6 +54,6 @@ Recorded sessions (input and output) are in `usage/`:
 
 API: https://genshin.jmp.blue (https://github.com/genshindev/api). It has no base stats,
 so HP / armor / attack are rolled from a range depending on rarity (services/stat_generator.py).
-Weapon base attack becomes an attack bonus (baseAttack // 5). Talent damage is
-attack × 1.0 / 1.5 / 2.5 for normal attack / skill / burst. The public API is sometimes
+Resist, speed and crit chance are rolled the same way. Weapon base attack becomes an attack
+bonus (baseAttack // 5). Talents: see DESIGN.md, section 5. The public API is sometimes
 down (HTTP 521) — use `--offline` then.

@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from core.game import Character, CombatStatistics, Game, Item
-from data import BattleRepository, Repository, ResultsRepository
+from core.game import DEFAULT_CONFIG, Battle, Character, CombatStatistics, Game, GameConfig, Item
+from data import BattleRepository, ProfileRepository, Repository, ResultsRepository
 from services import GenshinService
 
 from .framework import CommandError
@@ -118,6 +118,11 @@ class CharactersContext:
     stats: CombatStatistics = field(default_factory=CombatStatistics)
     save_path: str = "saves/catalog.json"
     battle_path: str = "saves/battle.json"
+    profiles: ProfileRepository = field(default_factory=ProfileRepository)
+    config: GameConfig = DEFAULT_CONFIG
+    config_path: str = ""
+    #: the most recent battle (running or finished) - for `game log`
+    last_battle: Battle | None = None
 
     def __post_init__(self) -> None:
         # Observer: statistics are one more subscriber to game events.

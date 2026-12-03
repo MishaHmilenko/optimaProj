@@ -7,7 +7,7 @@ from typing import Iterable
 
 from core.text import factory_for
 from infra import IRenderable
-from services import CharacterSheetBuilder, DocumentDisplayable
+from services import CharacterCardFactory, CharacterSheetBuilder, DocumentDisplayable
 
 from ..framework import CLI, Args, Command, CommandError, ICommandStrategy, UsageError
 from ..state import CharactersContext
@@ -44,8 +44,8 @@ class ListCommand(Command):
 
     def _characters(self, cli: CLI, entries: list) -> None:
         cli.table(
-            ["ID", "Name", "HP", "Armor", "Attack", "Vision", "Weapon", "Rarity"],
-            [[k, c.name, f"{c.health}/{c.max_health}", c.armor, c.attack_power,
+            ["ID", "Name", "HP", "ATK", "ARM", "RES", "SPD", "Vision", "Weapon", "Rarity"],
+            [[k, c.name, f"{c.health}/{c.max_health}", c.attack_power, c.armor, f"{c.resist:.0%}", c.speed,
               c.data.vision, c.data.weapon_type, stars(c.data.rarity)] for k, c in entries],
         )
         cli.info(f"{len(entries)} character(s). 'show <id>' for details.")
@@ -109,6 +109,20 @@ class SheetCommand(Command):
         cli.display(DocumentDisplayable(document, table_of_contents=args.has("toc")))
 
 
+class CardCommand(Command):
+    name = "card"
+    usage = "<char_id>"
+    description = "presentation card of a catalog character (the GUI view model)"
+    min_args = 1
+
+    def __init__(self, ctx: CharactersContext) -> None:
+        self._ctx = ctx
+
+    def execute(self, args: Args, cli: CLI) -> None:
+        character = self._ctx.catalog.require_character(args.positional[0])
+        cli.display(CharacterCardFactory().from_character(character))
+
+
 class StatsCommand(Command):
     name = "stats"
     description = "damage / healing statistics per character"
@@ -125,7 +139,8 @@ class CatalogInfoStrategy(ICommandStrategy):
     title = "Information (read-only)"
 
     def __init__(self, ctx: CharactersContext) -> None:
-        self._commands = [ListCommand(ctx), ShowCommand(ctx), SheetCommand(ctx), StatsCommand(ctx)]
+        self._commands = [ListCommand(ctx), ShowCommand(ctx), CardCommand(ctx), SheetCommand(ctx),
+                          StatsCommand(ctx)]
 
     def commands(self) -> Iterable[Command]:
         return self._commands

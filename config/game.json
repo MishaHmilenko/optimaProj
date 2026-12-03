@@ -1,0 +1,21 @@
+{
+  "turn_length": 100,
+  "base_speed": 100,
+  "max_resist": 0.9,
+  "magic_resist_factor": 1.5,
+  "defend_multiplier": 0.5,
+  "min_damage": 0,
+  "heal_ratio": 0.5,
+  "min_heal": 10,
+  "talent_multipliers": {
+    "NORMAL_ATTACK": 1.0,
+    "ELEMENTAL_SKILL": 1.5,
+    "ELEMENTAL_BURST": 2.5
+  },
+  "talent_cooldowns": {
+    "NORMAL_ATTACK": 0,
+    "ELEMENTAL_SKILL": 2,
+    "ELEMENTAL_BURST": 4
+  },
+  "ai_ability_chance": 0.35
+}

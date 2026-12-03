@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | Автор | Хміленко М. |
-| Версія | 1.3 (практичне заняття 13 — командний інтерфейс) |
+| Версія | 1.4 (практичне 13 — командний інтерфейс; практичне 14 — бізнес-логіка) |
 | Мова / середовище | Python 3.10+, без сторонніх залежностей (pytest — лише для тестів) |
-| Статус | CLI фіналізовано; графічний інтерфейс — наступні практичні |
+| Статус | CLI і бізнес-логіку фіналізовано; графічний інтерфейс — наступні практичні |
 
 ## 1. Огляд
 
@@ -62,28 +62,32 @@ flowchart LR
 
 | Пакет | Відповідальність |
 |---|---|
-| `core/game` | Персонажі, предмети, здібності, посередник `Game`, команди/undo, події, **`Battle`** (правила бою, ШІ ворогів, результат) |
+| `core/game` | **Бізнес-логіка гри** (розділ 5): формули шкоди, статус-ефекти, шкала швидкості, кроки й історія, `Battle`, ШІ ворогів, `GameConfig`, `CharacterProfile`; посередник `Game`, команди/undo, події |
 | `core/text` | Структуровані документи (будівельник, фабрики форматів, прототипи, відвідувачі) |
 | `infra` | HTTP-клієнти, клієнт API та DTO, **контракт представлення `IRenderer`/`IRenderable`** |
-| `services` | Фасад над базою (`GenshinService` з кешем), перетворення DTO → об'єкти гри, лист персонажа |
-| `data` | Збереження каталогу, документа, стану бою та історії результатів у JSON |
+| `services` | Фасад над базою (`GenshinService` з кешем), DTO → `CharacterProfile`, `CharacterCard` для GUI, лист персонажа |
+| `data` | JSON: каталог, документ, стан бою, результати, `GameConfig`, кастомні профілі персонажів |
 | `cli` | Консольний інтерфейс (цей документ, розділ 3) |
 | `fileman` | Повноекранний файловий менеджер (практичне 12) |
 
 ### 2.1 Модель даних (основне)
 
-* `CharacterData` — ім'я, HP/макс. HP, броня, атака, титул, стихія (vision), тип зброї, рідкісність,
-  регіон, опис, `slug` у базі, **`images: dict[str, str]`** — посилання на графіку.
+* `CharacterData` — ім'я, HP/макс. HP, броня, атака, резист, швидкість, шанс і бонус крита, титул,
+  стихія (vision), тип зброї, рідкісність, регіон, опис, `slug` у базі, **`images: dict[str, str]`** — посилання на графіку.
+* `CharacterProfile` — вхідна модель персонажа з API чи кастомного файлу (розділ 5.7).
 * `ItemData` — назва, бонуси до характеристик, тип зброї, рідкісність, опис, `images`.
-* `BattleResult` — підсумок, кількість раундів, команда, вороги, ті, хто вижив, завдана/отримана шкода, час.
+* `BattleResult` — підсумок, кількість кроків, команда, вороги, ті, хто вижив, завдана/отримана шкода, час.
+* `Turn` / `ActionRecord` — історія бою: хто, коли (час на шкалі), що зробив, кому, скільки, розкладка шкоди.
 
 ### 2.2 Файли, які створює додаток
 
 | Файл (за замовчуванням) | Вміст | Команди |
 |---|---|---|
 | `saves/catalog.json` | Каталог користувача (персонажі, предмети, здібності) | `save`, `load`, `--load` |
-| `saves/battle.json` | Незавершений бій (раунд, хто вже ходив, стан бійців, статистика) | `save` у бою, `game resume` |
+| `saves/battle.json` | Незавершений бій (правила, бійці з ефектами й кулдаунами, шкала часу, історія кроків) | `save` у бою, `game resume` |
 | `saves/results.json` | Історія завершених боїв | `game results` |
+| `config/game.json` | Правила гри (`GameConfig`) — читається, не змінюється | `--config`, `game config` |
+| `samples/profiles/*.json` | Кастомні персонажі (вхідні дані) | `import <file>` |
 
 Тека змінюється опцією `--saves DIR`.
 
@@ -122,7 +126,9 @@ classDiagram
         +push_mode(Mode) / pop_mode()
         +run(banner)
     }
-    class ArgsParser { +parse(raw) Args }
+    class ArgsParser {
+        +parse(raw) Args
+    }
     class Args {
         +command; positional; options
         +arg(i) option(*names) has(*names)
@@ -141,7 +147,12 @@ classDiagram
         +name title
         +commands() Command[]
     }
-    class Mode { name; prompt; strategies; on_leave }
+    class Mode {
+        name
+        prompt
+        strategies
+        on_leave
+    }
     class IRenderer {
         <<interface infra>>
         title field text bullet_list
@@ -231,12 +242,12 @@ cli/
 
 | Стратегія | Категорія | Команди |
 |---|---|---|
-| `CatalogInfoStrategy` | Вивід інформації | `ls [char\|item\|ability] [--filter t]`, `show <id\|ім'я>`, `sheet <id> [--toc] [--format plain\|markdown\|html]`, `stats` |
+| `CatalogInfoStrategy` | Вивід інформації | `ls [char\|item\|ability] [--filter t]`, `show <id\|ім'я>`, `card <id>`, `sheet <id> [--toc] [--format plain\|markdown\|html]`, `stats` |
 | `CatalogActionStrategy` | Трансформативні дії | `create <char\|item\|ability>` (діалог), `add <char> <item\|ability>` (псевдоніми `equip`, `teach`), `act <attack\|heal\|ability> <актор> <ціль> [--id a1]`, `undo`, `rm <id> [--yes]` |
-| `DatabaseStrategy` | Інфраструктурні дії | `db refresh [--weapons]`, `db chars [--filter]`, `db weapons [--filter]`, `db show <char\|weapon> <slug>`, `db create <slug>`, `db equip <char> <weapon_slug>` |
-| `StorageStrategy` | Інфраструктурні дії | `save [path]`, `load [path]` |
-| `GameStrategy` | Гра (головний режим) | `game roster`, `game start [--team c1,c2] [--enemies c3\|random] [--count n]`, `game resume [path]`, `game results [--last n]` |
-| `BattleStrategy` | Гра (режим бою) | `status`, `attack [ворог#]`, `skill <№\|назва> [ворог#]`, `heal [союзник#]`, `defend`, `flee`, `save [path]` |
+| `DatabaseStrategy` | Інфраструктурні дії | `db refresh [--weapons]`, `db chars [--filter]`, `db weapons [--filter]`, `db show <char\|weapon> <slug>`, `db card <slug>`, `db create <slug>`, `db equip <char> <weapon_slug>` |
+| `StorageStrategy` | Інфраструктурні дії | `save [path]`, `load [path]`, `import <profiles.json>` |
+| `GameStrategy` | Гра (головний режим) | `game roster`, `game start [--team c1,c2] [--enemies c3\|random] [--count n]`, `game resume [path]`, `game results [--last n]`, `game log [--last n\|--turn n]`, `game config` |
+| `BattleStrategy` | Гра (режим бою) | `status`, `attack [ворог#]`, `skill <№\|назва> [ворог#]`, `heal [союзник#]`, `defend`, `history [--last n\|--turn n]`, `flee`, `save [path]` |
 | вбудовані | Загальні | `help [команда]`, `back`, `exit` |
 | `TextDocumentStrategy` | Режим `--text` | `pwd`, `print`, `cp`, `template`, `add`, `rm`, `up`, `cd`, `save`, `load` |
 
@@ -313,7 +324,7 @@ sequenceDiagram
 stateDiagram-v2
     [*] --> main
     main --> battle: game start / game resume
-    battle --> battle: attack, skill, heal, defend (хід героя → хід ворогів)
+    battle --> battle: attack, skill, heal, defend (дія героя → автоматичні дії до наступного героя)
     battle --> main: перемога / поразка / flee (результат зберігається)
     battle --> main: back (бій можна відновити, якщо збережено)
     main --> [*]: exit
@@ -323,10 +334,8 @@ stateDiagram-v2
 завершено — показує `BattleResult`, додає його до `ResultsRepository` і виходить з режиму.
 Помилкова дія (неіснуюча ціль, лікування з повним HP) хід **не** витрачає.
 
-Правила бою (ядро, `core/game/battle.py`): раунд = кожен живий герой діє один раз, далі діють усі
-живі вороги (`EnemyAI`: б'є найслабшого героя, з імовірністю 35% — здібністю). `defend` зменшує
-отриману шкоду вдвічі до наступного раунду. Бійці — клони персонажів каталогу,
-тож програний бій не «псує» каталог. Усі дії проходять через `Game` (посередник + команди + спостерігачі).
+Правила бою описано в розділі 5. CLI лише передає команди в `Battle` і показує результат:
+стан бою (`status`: HP, ATK/ARM/RES/SPD, ефекти, черга дій, кулдауни) та історію (`history`).
 
 ### 3.9 Обробка помилок
 
@@ -361,18 +370,359 @@ class HealAllCommand(Command):
 
 ## 4. Тестування
 
-* `pytest` — 327 тестів; CLI тестується наскрізно через `BufferConsole` (скриптовані відповіді
+* `pytest` — 375 тестів; CLI тестується наскрізно через `BufferConsole` (скриптовані відповіді
   діалогам, перевірка виводу конкретної команди) і офлайн-клієнт API (`FileHttpClient`).
 * `tests/test_cli.py` — парсер, `Args`, фасад, групи, режими, віджети, діалоги, команди каталогу.
 * `tests/test_remote_cli.py` — `db …`, посилання на графіку, `sheet`, збереження персонажів із бази.
-* `tests/test_game_cli.py` — правила бою, збереження бою, історія результатів, повний цикл гри через CLI.
-* `usage/*_session.txt` + `*_output.txt` — записані демонстраційні сесії
-  (`python3 main.py --chars --offline --seed 13 < usage/catalog_session.txt`).
+* `tests/test_game_cli.py` — бій через CLI, збереження бою, історія результатів.
+* `tests/test_business_logic.py` — формули шкоди (таблиця прикладів з 5.3), ефекти, порядок за швидкістю,
+  кулдауни, стан, DoT, збереження/відновлення бою, `GameConfig`, профілі з API та з файлів, `CharacterCard`.
+* `usage/*_session.txt` + `*_output.txt` — записані демонстраційні сесії:
+  `python3 main.py --chars --offline --seed 13 < usage/catalog_session.txt`,
+  `python3 main.py --chars --offline --seed 5 < usage/battle_session.txt` (імпорт героїв, бій, історія,
+  збереження й відновлення, перемога).
 
-## 5. Відомі обмеження й подальші кроки
+## 5. Бізнес-логіка (практичне 14)
+
+Бізнес-логіка — це правила гри та перетворення даних про персонажів. Вона живе в `core/game`
+(правила) і `services` (підготовка даних для інтерфейсу) і **не має посилань** на CLI, файли чи мережу.
+Зовнішній світ підключається через вузькі моделі й інтерфейси: `CharacterProfile` на вході,
+`GameConfig` з шару постійності, `IRenderable`/`CharacterCard` на виході, `Game` + спостерігачі для подій.
+
+### 5.1 Структура ядра
+
+```mermaid
+classDiagram
+    direction LR
+    class GameConfig {
+        turn_length
+        base_speed
+        max_resist
+        magic_resist_factor
+        defend_multiplier
+        heal_ratio
+        talent_multipliers
+        talent_cooldowns
+        ai_ability_chance
+    }
+    class CombatRules {
+        +resolve(Hit, armor, resist, defending) DamageReport
+        +heal_amount(attack)
+    }
+    class Hit {
+        amount
+        damage_type
+        armor_penetration
+        resist_penetration
+        crit_chance
+        crit_damage
+    }
+    class DamageReport {
+        raw
+        crit
+        blocked_by_armor
+        resisted
+        reduced_by_defend
+        final
+    }
+    class Character {
+        base: CharacterData
+        effects
+        cooldowns
+        +attack_power/armor/resist/speed (effective)
+        +make_hit()
+        +take_hit()
+    }
+    class StatusEffect {
+        name
+        duration
+        +modifiers()
+        +on_action_start()
+    }
+    class Ability {
+        damage_type
+        cooldown
+        +use()
+    }
+    class Battle {
+        heroes
+        enemies
+        history: Turn[]
+        +start()
+        +attack()
+        +use_ability()
+        +heal()
+        +defend()
+        +flee()
+        +result()
+    }
+    class Timeline {
+        +peek()
+        +advance()
+        +upcoming(n)
+    }
+    class Turn {
+        number
+        records: ActionRecord[]
+    }
+    class EnemyAI {
+        +decide() Decision
+    }
+    class Game {
+        <<mediator, command invoker, subject>>
+    }
+    class CharacterProfile {
+        name
+        stats
+        element
+        talents
+        abilities
+        images
+    }
+    class ProfileBuilder {
+        +build(profile) Character
+    }
+
+    Battle --> GameConfig
+    Battle --> CombatRules
+    Battle --> Timeline
+    Battle o-- "*" Turn
+    Battle --> EnemyAI
+    Battle --> Game
+    Battle o-- "*" Character
+    Character --> CombatRules
+    Character o-- "*" StatusEffect
+    Character o-- "*" Ability
+    CombatRules ..> Hit
+    CombatRules ..> DamageReport
+    StatusEffect <|-- StatModifier
+    StatusEffect <|-- DamageOverTime
+    StatusEffect <|-- HealOverTime
+    StatusEffect <|-- Stun
+    Ability <|-- TalentAbility
+    Ability <|-- PowerStrike
+    Ability <|-- Fireball
+    Ability <|-- HealingLight
+    ProfileBuilder ..> CharacterProfile
+    ProfileBuilder ..> Character
+```
+
+Відповідність схемі з практичного: центральний клас гри — це **`Battle`** (він завантажує `GameConfig`,
+запускає основний цикл кроків і віддає стан для збереження), а `Game` лишився посередником, через який
+проходять усі дії (команди з undo, події для спостерігачів). Крок — клас **`Turn`** зі списком
+**`ActionRecord`**, що дає історію бою й підрахунок порядку/кількості дій. Вхідна модель персонажа —
+**`CharacterProfile`** (з API або з файлу).
+
+### 5.2 Характеристики персонажа
+
+| Характеристика | Поле | Значення | Звідки береться |
+|---|---|---|---|
+| Health | `max_health`, `health` | > 0 | профіль / генератор |
+| Damage | `attack_power` (ATK) | ≥ 0 | профіль / генератор |
+| Armor (flat defense) | `armor` | ≥ 0 | профіль / генератор / предмети |
+| Resist | `resist` | 0 … 1 (частка) | профіль / генератор |
+| Speed | `speed` | > 0, 100 = 1 дія за крок | профіль / генератор |
+| Crit | `crit_chance`, `crit_damage` | 0 … 1; +50 % за замовчуванням | профіль / генератор |
+
+Базові значення зберігаються в `CharacterData` (предмети змінюють їх назавжди). Під час бою діють
+**ефективні** значення — базові з урахуванням статус-ефектів (5.4).
+
+### 5.3 Формули шкоди
+
+Атакувальник формує удар `Hit` з такими параметрами: сира шкода $R$, тип шкоди, пробиття броні
+$p_a\in[0,1]$, пробиття резисту $p_r$, а також власні шанс крита $c$ і бонус крита $C_d$.
+Ціль має броню $A$, резист $r$ і може бути в захисті. Константи беруться з `GameConfig`:
+$\rho_{max}=0.9$, $k_m=1.5$, $d=0.5$.
+
+**Крит** (з імовірністю $c$):
+
+$$R' = \begin{cases} R\,(1 + C_d), & \text{крит} \\ R, & \text{інакше}\end{cases}$$
+
+**Фізична шкода.** Спочатку броня, потім резист:
+
+$$A' = \operatorname{round}\big(A\,(1-p_a)\big), \qquad T = R' - A'$$
+
+$$T \le 0 \;\Rightarrow\; \text{броня повністю перекрила удар, } F = 0$$
+
+$$\rho = \operatorname{clamp}(r - p_r,\; 0,\; \rho_{max}), \qquad F = \left\lfloor T\,(1-\rho)\cdot D \right\rfloor$$
+
+**Магічна (стихійна) шкода** ігнорує броню, але резист проти неї працює в $k_m$ разів сильніше:
+
+$$\rho_m = \operatorname{clamp}(r\cdot k_m - p_r,\; 0,\; \rho_{max}), \qquad F = \left\lfloor R'\,(1-\rho_m)\cdot D \right\rfloor$$
+
+**Чиста шкода** ігнорує і броню, і резист: $F = \lfloor R' \cdot D\rfloor$.
+
+Тут $D = d$, якщо ціль у захисті (`defend`), інакше $D = 1$. Бафи й дебафи впливають на формулу через
+ефективні $R$ (ATK), $A$ і $r$ — окремі множники не потрібні.
+
+Результат кожного удару — `DamageReport` з розкладкою: сира шкода, крит, скільки заблокувала броня,
+скільки поглинув резист, скільки зняв захист і підсумок. Саме цей рядок видно в історії, наприклад
+`30 physical -10 armor -5 resist = 15`.
+
+Приклади (перевірені тестами `tests/test_business_logic.py`):
+
+| Удар | A | r | Результат |
+|---|---|---|---|
+| фізичний 30 | 10 | 0 | 20 |
+| фізичний 30 | 10 | 0.25 | ⌊20·0.75⌋ = 15 |
+| фізичний 10 | 15 | 0.5 | 0 (броня перекрила) |
+| фізичний 25 | 0 | 0.95 | ⌊25·0.1⌋ = 2 (кап 90 %) |
+| магічний 40 | 50 | 0.2 | ⌊40·(1−0.3)⌋ = 28 |
+| магічний 40, $p_r=0.2$ | 0 | 0.2 | ⌊40·0.9⌋ = 36 |
+| фізичний 30, $p_a=0.5$ | 20 | 0 | 30 − 10 = 20 |
+| фізичний 31, захист | 1 | 0 | ⌊30·0.5⌋ = 15 |
+| фізичний 20, крит +50 % | 5 | 0 | 30 − 5 = 25 |
+
+**Лікування:**
+
+$$H = \min\big(\max(H_{min},\ \operatorname{round}(ATK\cdot h)),\ HP_{max}-HP\big), \qquad H_{min}=10,\ h=0.5$$
+
+Базове лікування має кулдаун 2 дії; лікування на повному HP заборонене й хід не витрачає.
+
+### 5.4 Дії та здібності
+
+| Дія | Тип | Сира шкода / ефект | Кулдаун* |
+|---|---|---|---|
+| `attack` | фізична | $R = ATK$ | — |
+| `heal` | лікування | формула з 5.3 | 2 |
+| `defend` | стійка | $D = 0.5$ до початку наступної власної дії | — |
+| Power Strike | фізична | $R = ATK + bonus$, $p_a = 0.5$ | 1 |
+| Fireball | магічна | $R = damage$ + Burn ($\lfloor damage/5\rfloor$ за дію, 2 дії) | 2 |
+| Healing Light | лікування | фіксована кількість, на себе або союзника | 2 |
+| Талант: normal attack | фізична | $R = ATK \cdot 1.0$ | 0 |
+| Талант: elemental skill | магічна | $R = ATK \cdot 1.5$ + ефект стихії | 2 |
+| Талант: elemental burst | магічна | $R = ATK \cdot 2.5$ + посилений ефект стихії | 4 |
+
+\* Кулдаун $N$ означає, що наступні $N$ власних дій персонажа цю здібність використати не можна.
+Множники й кулдауни талантів задаються в `GameConfig`.
+
+**Статус-ефекти.** Тривалість рахується в діях персонажа-носія. Повторне накладення ефекту з тим самим
+ім'ям оновлює тривалість, а не складається. Усі модифікатори характеристик рахуються однією формулою:
+
+$$stat_{eff} = \max\Big(0,\ \big(stat_{base} + \textstyle\sum flat\big)\cdot\big(1 + \sum percent\big)\Big)$$
+
+Ефекти стихій (застосовуються навичками й ультами талантів, ульта дає +1 до тривалості):
+
+| Стихія | Ефект | Дія | Тривалість |
+|---|---|---|---|
+| Pyro | Burn | DoT: $\operatorname{round}(0.3\,ATK)$ магічної шкоди на початку кожної дії цілі | 2 |
+| Dendro | Poison | DoT: $\operatorname{round}(0.2\,ATK)$ магічної шкоди | 3 |
+| Hydro | Wet | resist −0.15 (абсолютно) | 2 |
+| Cryo | Chill / Frozen | speed −30 %; ульта — **Stun** (пропуск 1 дії) | 2 / 1 |
+| Electro | Shock | armor −30 % | 2 |
+| Anemo | Swirl | resist −0.10 | 2 |
+| Geo | Crystallize | **на себе**: armor +30 % | 2 |
+
+Шкода від DoT проходить через ту саму формулу з 5.3 (магічна, отже враховує резист ×1.5 і захист).
+
+### 5.5 Порядок дій: швидкість і кроки
+
+Кожен учасник має «годинник» на спільній шкалі часу. Довжина кроку $L = 100$, базова швидкість $S_0 = 100$:
+
+$$I(s) = \frac{L \cdot S_0}{s}, \qquad t_1 = \frac{I}{2}, \qquad t_{k+1} = t_k + I(s_{\text{поточна}})$$
+
+$$\text{крок}(t) = \left\lceil \frac{t}{L} \right\rceil$$
+
+Наступним діє учасник із найменшим $t$. При нічиїй першим іде швидший, потім герой (а не ворог),
+потім той, хто вище в списку. Дебаф швидкості (Chill) збільшує інтервал, починаючи з наступної дії.
+
+| Швидкість | Моменти дій | Дій за крок |
+|---|---|---|
+| 100 | 50, 150, 250 … | 1 |
+| 150 | 33.3, 100, 166.7 … | 1.5 в середньому; діє раніше за 100 |
+| 200 | 25, 75, 125 … | 2: перша дія раніше за всіх, друга — посередині кроку |
+| 70 | 71.4, 214.3 … | ≈ 0.7 (деякі кроки пропускає) |
+
+**Алгоритм одного слота дії** (`Battle._advance`):
+
+1. Учасник із найменшим $t$ отримує слот; його захисна стійка закінчується.
+2. Спрацьовують ефекти: DoT/HoT, Stun (слот втрачено). Якщо носій загинув — слот завершено.
+3. Герой чекає на команду гравця (стан бою можна зберегти саме тут). Ворог отримує рішення від `EnemyAI`.
+4. Дія виконується через `Game` (команда + подія). Результат записується в поточний `Turn` як `ActionRecord`.
+5. Кулдауни зменшуються на 1, використана здібність стає на кулдаун, тривалість ефектів носія
+   зменшується на 1, а годинник зсувається на $I(s)$.
+
+Бій закінчується **перемогою** (усі вороги мають HP = 0), **поразкою** (усі герої) або **втечею**.
+Бійці — клони персонажів каталогу, тож каталог після бою не змінюється.
+
+**ШІ ворога** (`EnemyAI`, стратегія; повертає `Decision`):
+
+* якщо HP < 35 % і готове самолікування — лікується;
+* інакше з імовірністю `ai_ability_chance` (35 %) використовує готову атакувальну здібність
+  з найбільшим кулдауном проти героя з найменшим HP;
+* інакше звичайна атака по найслабшому герою.
+
+**Підсумок бою** (`BattleResult`) рахується з історії: завдана шкода — сума `amount` усіх записів
+`attack/skill/effect` з `target_side = enemy`, отримана — те саме для `hero`.
+
+### 5.6 Збереження стану гри
+
+`saves/battle.json` (`BattleRepository`, формат версії 2) містить:
+
+* `config` — правила, з якими почато бій;
+* бійців з базовими характеристиками, ефектами, кулдаунами й прапорцем захисту;
+* стан шкали часу та індекс героя, який чекає на команду;
+* усю історію `Turn`/`ActionRecord`.
+
+Відновлений бій продовжується **ідентично** до збереженого: з тим самим seed обидва дають однакові
+наступні дії, і тест `test_saved_battle_continues_identically` це перевіряє. Старі збереження
+(версії 1) відхиляються з повідомленням про несумісний формат. Результати завершених боїв дописуються
+в `saves/results.json`. `GameConfig` читається з `config/game.json` (опція `--config`). Невідомі ключі
+вважаються помилкою, відсутні беруть значення за замовчуванням.
+
+### 5.7 Каталог: від JSON API до моделі для інтерфейсу
+
+```mermaid
+flowchart LR
+    API["JSON genshin.jmp.blue<br/>/characters/{slug}"] --> C["GenshinApiClient<br/>валідація, DTO"]
+    F["custom JSON<br/>samples/profiles/*.json"] --> PR["ProfileRepository<br/>валідація по полях"]
+    C --> M["GenshinMapper<br/>+ StatGenerator"]
+    M --> P["CharacterProfile"]
+    PR --> P
+    P --> B["ProfileBuilder"] --> CH["Character (гра)"]
+    P --> CF["CharacterCardFactory"] --> CARD["CharacterCard<br/>(вхід ViewModel GUI)"]
+```
+
+Відповідність полів API, `CharacterDto` і `CharacterProfile`:
+
+| JSON API | `CharacterDto` | `CharacterProfile` |
+|---|---|---|
+| `name`, `title` | `name`, `title` | `name`, `title` |
+| `vision` | `vision` | `element` (лише відомі стихії) |
+| `weapon` | `weapon_type` | `weapon_type` |
+| `rarity` (число; інакше помилка `RemoteServiceError`) | `rarity` | `rarity` |
+| `nation`, `affiliation` | `nation`, `affiliation` | `nation`, `affiliation` |
+| `birthday` `0000-MM-DD` | `birthday` `MM-DD` | `birthday` |
+| `skillTalents[]` | `talents` | `talents` (тип → множник, кулдаун, стихія) |
+| `passiveTalents[]` | `passive_talents` | `passives` |
+| `constellations[]` (відсортовані за `level`) | `constellations` | `constellations` `C1 …` |
+| — (URL будує клієнт) | `images`: icon-big, card, gacha-splash | `images`, `image` (найкраща картинка) |
+| — (в API немає бойових характеристик) | — | `health`, `damage`, `armor`, `resist`, `speed`, `crit_chance` — генеруються за рідкісністю |
+
+Генерація характеристик (`StatGenerator`, випадковість ін'єктується, з `--seed` результат відтворюваний):
+
+| Рідкісність | HP | Armor | ATK | Resist | Speed | Crit |
+|---|---|---|---|---|---|---|
+| 3★ | 70–95 | 3–7 | 8–12 | 0–5 % | 90–115 | 5 % |
+| 4★ | 90–115 | 5–10 | 12–17 | 5–15 % | 90–115 | 5 % |
+| 5★ | 110–140 | 8–14 | 16–22 | 10–20 % | 90–115 | 10 % |
+
+**`CharacterCard`** містить усе, що потрібно екрану, як прості дані: рядки для показу, зірки й колір
+рідкісності, колір стихії, смуги характеристик зі своїм максимумом (`StatBar.ratio`), таланти з
+підписами («Skill», «Burst», «Passive»), сузір'я, головну картинку й посилання. GUI лише прив'язує ці поля
+до віджетів. CLI показує ту саму картку командами `card <id>` і `db card <slug>`.
+
+**Завантаження нових персонажів:** `db create <slug>` (з API), `game start --enemies random` (випадкові
+з API), `import <file.json>` (кастомні профілі, формат у `data/profile_repository.py` і приклад у
+`samples/profiles/heroes.json`). Кожен запис перевіряється окремо: помилкові записи пропускаються
+з повідомленням `#номер: причина`, а коректні все одно імпортуються.
+
+## 6. Відомі обмеження й подальші кроки
 
 * Публічне API `genshin.jmp.blue` періодично недоступне (під час написання повертало HTTP 521) —
   для роботи та тестів є `--offline` зі зразками в `samples/genshin`.
 * Текстовий режим (`--text`) використовує старі функції команд через адаптер `FunctionCommand`
   і друкує напряму в stdout; при переході на GUI їх варто перевести на `cli.display`.
-* Наступний крок — GUI: реалізація `IRenderer` і `IConsole` для вікна, повторне використання всіх стратегій.
+* Наступний крок — GUI: реалізація `IRenderer` і `IConsole` для вікна, ViewModel поверх `CharacterCard`,
+  повторне використання всіх стратегій.
+* Можливі розширення правил: елементальні реакції між двома стихіями, енергія для ульт, щити.

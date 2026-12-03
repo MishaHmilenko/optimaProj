@@ -92,9 +92,10 @@ class AttackCommand(GameCommand):
         return [self._attacker, self._target]
 
     def _perform(self) -> str:
-        dealt = self._target.take_damage(self._attacker.attack_power)
+        report = self._target.take_hit(self._attacker.make_hit(self._attacker.attack_power, source="attack"))
+        note = " CRIT!" if report.crit else " (blocked by armor)" if report.fully_blocked else ""
         return (
-            f"{self._attacker.name} attacks {self._target.name} for {dealt} damage "
+            f"{self._attacker.name} attacks {self._target.name} for {report.final} damage{note} "
             f"(target HP: {self._target.health}/{self._target.max_health})."
         )
 

@@ -5,7 +5,7 @@ should only cost one request."""
 
 from __future__ import annotations
 
-from core.game import Character, Item
+from core.game import Character, CharacterProfile, Item
 from infra import CharacterDto, GenshinApiClient, WeaponDto
 
 from .genshin_mapper import GenshinMapper
@@ -59,6 +59,10 @@ class GenshinService:
         self._weapon_slugs = None
         self._characters.clear()
         self._weapons.clear()
+
+    def profile(self, slug: str) -> CharacterProfile:
+        """A fresh profile (new stat roll) for a database character."""
+        return self._mapper.to_profile(self.character_info(slug))
 
     def create_character(self, slug: str) -> Character:
         """A new, independent Character every call (fresh stat roll)."""

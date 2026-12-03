@@ -27,6 +27,13 @@ class TalentDto:
 
 
 @dataclass(frozen=True)
+class ConstellationDto:
+    name: str
+    level: int
+    description: str
+
+
+@dataclass(frozen=True)
 class CharacterDto(IRenderable):
     slug: str
     name: str
@@ -38,6 +45,12 @@ class CharacterDto(IRenderable):
     description: str
     talents: tuple[TalentDto, ...]
     images: tuple[tuple[str, str], ...] = ()
+    affiliation: str = ""
+    constellation: str = ""
+    birthday: str = ""       # "MM-DD" (the API sends 0000-MM-DD)
+    release: str = ""
+    passive_talents: tuple[TalentDto, ...] = ()
+    constellations: tuple[ConstellationDto, ...] = ()
 
     def render(self, renderer: IRenderer) -> None:
         renderer.title(f"{self.name} — {self.title}" if self.title else self.name)
@@ -45,8 +58,15 @@ class CharacterDto(IRenderable):
         renderer.field("Weapon", self.weapon_type)
         renderer.field("Rarity", "★" * self.rarity)
         renderer.field("Nation", self.nation)
+        renderer.field("Affiliation", self.affiliation)
+        renderer.field("Constellation", self.constellation)
+        renderer.field("Birthday", self.birthday)
         renderer.text(self.description)
         renderer.bullet_list([f"{t.name} ({t.unlock})" for t in self.talents], label="Talents")
+        if self.passive_talents:
+            renderer.bullet_list([f"{t.name} ({t.unlock})" for t in self.passive_talents], label="Passives")
+        if self.constellations:
+            renderer.bullet_list([f"C{c.level} {c.name}" for c in self.constellations], label="Constellations")
         for kind, url in self.images:
             renderer.link(kind, url)
 
@@ -111,28 +131,65 @@ class GenshinApiClient:
     def list_weapons(self) -> list[str]:
         return self._get_list("weapons")
 
-    def get_character(self, slug: str) -> CharacterDto:
-        raw = self._get_object("characters", slug)
-        talents = tuple(
+    @staticmethod
+    def _talents(entries: Any) -> tuple[TalentDto, ...]:
+        if not isinstance(entries, list):
+            return ()
+        return tuple(
             TalentDto(
                 name=str(entry.get("name", "")),
                 unlock=str(entry.get("unlock", "")),
                 description=str(entry.get("description", "")),
                 type=str(entry.get("type", "")),
             )
-            for entry in raw.get("skillTalents", []) or []
+            for entry in entries if isinstance(entry, dict) and entry.get("name")
         )
+
+    @staticmethod
+    def _constellations(entries: Any) -> tuple[ConstellationDto, ...]:
+        if not isinstance(entries, list):
+            return ()
+        result = []
+        for entry in entries:
+            if not isinstance(entry, dict) or not entry.get("name"):
+                continue
+            try:
+                level = int(entry.get("level", 0) or 0)
+            except (TypeError, ValueError):
+                level = 0
+            result.append(ConstellationDto(str(entry["name"]), level, str(entry.get("description", ""))))
+        return tuple(sorted(result, key=lambda c: c.level))
+
+    @staticmethod
+    def _birthday(raw: Any) -> str:
+        text = str(raw or "")
+        parts = text.split("-")
+        return "-".join(parts[1:3]) if len(parts) == 3 else text
+
+    def get_character(self, slug: str) -> CharacterDto:
+        raw = self._get_object("characters", slug)
+        talents = self._talents(raw.get("skillTalents"))
+        try:
+            rarity = int(raw.get("rarity", 0) or 0)
+        except (TypeError, ValueError):
+            raise RemoteServiceError(f"Bad rarity for character {slug}: {raw.get('rarity')!r}") from None
         return CharacterDto(
             slug=slug,
             name=str(raw.get("name", slug)),
             title=str(raw.get("title", "")),
             vision=str(raw.get("vision", "")),
             weapon_type=str(raw.get("weapon", "")),
-            rarity=int(raw.get("rarity", 0) or 0),
+            rarity=rarity,
             nation=str(raw.get("nation", "")),
             description=str(raw.get("description", "")),
             talents=talents,
             images=self.image_urls("characters", slug, CHARACTER_IMAGES),
+            affiliation=str(raw.get("affiliation", "")),
+            constellation=str(raw.get("constellation", "")),
+            birthday=self._birthday(raw.get("birthday")),
+            release=str(raw.get("release", "")),
+            passive_talents=self._talents(raw.get("passiveTalents")),
+            constellations=self._constellations(raw.get("constellations")),
         )
 
     def get_weapon(self, slug: str) -> WeaponDto:

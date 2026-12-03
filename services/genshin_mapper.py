@@ -7,7 +7,7 @@ doesn't know the JSON shape of the remote API.
 
 from __future__ import annotations
 
-from core.game import Character, CharacterData, Item, ItemData, TalentAbility
+from core.game import ELEMENTS, Character, CharacterProfile, Item, ItemData, ProfileBuilder, TalentProfile
 from infra import CharacterDto, WeaponDto
 
 from .stat_generator import StatGenerator
@@ -16,31 +16,41 @@ from .stat_generator import StatGenerator
 class GenshinMapper:
     WEAPON_ATTACK_DIVISOR = 5
 
-    def __init__(self, stat_generator: StatGenerator) -> None:
+    def __init__(self, stat_generator: StatGenerator, builder: ProfileBuilder | None = None) -> None:
         self._stats = stat_generator
+        self._builder = builder or ProfileBuilder()
+
+    def to_profile(self, dto: CharacterDto) -> CharacterProfile:
+        """API DTO -> CharacterProfile. The API has no combat stats, so
+        they are rolled by rarity (StatGenerator)."""
+        stats = self._stats.generate(dto.rarity)
+        vision = dto.vision if dto.vision.capitalize() in ELEMENTS else ""
+        return CharacterProfile(
+            name=dto.name,
+            health=stats.health,
+            damage=stats.attack_power,
+            armor=stats.armor,
+            resist=stats.resist,
+            speed=stats.speed,
+            crit_chance=stats.crit_chance,
+            source="api",
+            slug=dto.slug,
+            title=dto.title,
+            element=vision,
+            weapon_type=dto.weapon_type,
+            rarity=dto.rarity,
+            nation=dto.nation,
+            affiliation=dto.affiliation,
+            birthday=dto.birthday,
+            description=dto.description,
+            talents=tuple(TalentProfile(t.name, t.type, t.description, t.unlock) for t in dto.talents),
+            passives=tuple(TalentProfile(t.name, "passive", t.description, t.unlock) for t in dto.passive_talents),
+            constellations=tuple(f"C{c.level} {c.name}" for c in dto.constellations),
+            images=dto.images,
+        )
 
     def to_character(self, dto: CharacterDto) -> Character:
-        stats = self._stats.generate(dto.rarity)
-        character = Character(
-            CharacterData(
-                name=dto.name,
-                max_health=stats.health,
-                health=stats.health,
-                armor=stats.armor,
-                attack_power=stats.attack_power,
-                title=dto.title,
-                vision=dto.vision,
-                weapon_type=dto.weapon_type,
-                rarity=dto.rarity,
-                nation=dto.nation,
-                description=dto.description,
-                slug=dto.slug,
-                images=dict(dto.images),
-            )
-        )
-        for talent in dto.talents:
-            character.learn_ability(TalentAbility.for_type(talent.name, talent.description, talent.type))
-        return character
+        return self._builder.build(self.to_profile(dto))
 
     def to_item(self, dto: WeaponDto) -> Item:
         attack_bonus = max(1, dto.base_attack // self.WEAPON_ATTACK_DIVISOR)

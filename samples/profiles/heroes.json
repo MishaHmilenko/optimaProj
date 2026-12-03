@@ -1,0 +1,46 @@
+[
+  {
+    "name": "Ragnar",
+    "title": "The Iron Wall",
+    "health": 170, "damage": 18, "armor": 14, "resist": 0.05, "speed": 85,
+    "element": "Geo", "weapon_type": "Claymore",
+    "description": "A slow but nearly unbreakable shield-bearer.",
+    "talents": [
+      {"name": "Shield Bash", "type": "NORMAL_ATTACK"},
+      {"name": "Stone Skin", "type": "ELEMENTAL_SKILL", "description": "Hardens the skin: +30% armor."}
+    ],
+    "image": "https://example.com/ragnar.png"
+  },
+  {
+    "name": "Elowen",
+    "title": "Tidecaller",
+    "health": 95, "damage": 20, "armor": 3, "resist": 0.2, "speed": 120,
+    "crit_chance": 0.1,
+    "element": "Hydro", "weapon_type": "Catalyst",
+    "talents": [
+      {"name": "Ripple", "type": "NORMAL_ATTACK"},
+      {"name": "Undertow", "type": "ELEMENTAL_SKILL"},
+      {"name": "Great Flood", "type": "ELEMENTAL_BURST"}
+    ],
+    "abilities": [{"kind": "healing_light", "amount": 25}]
+  },
+  {
+    "name": "Kael",
+    "title": "Ember Rogue",
+    "health": 110, "damage": 24, "armor": 6, "resist": 0.0, "speed": 160,
+    "crit_chance": 0.25, "crit_damage": 0.8,
+    "element": "Pyro", "weapon_type": "Sword",
+    "talents": [
+      {"name": "Quick Cut", "type": "NORMAL_ATTACK"},
+      {"name": "Cinder Dash", "type": "ELEMENTAL_SKILL"}
+    ],
+    "abilities": [{"kind": "power_strike", "bonus_damage": 12}]
+  },
+  {
+    "name": "Grimtooth",
+    "title": "Cave Troll",
+    "health": 260, "damage": 30, "armor": 10, "resist": 0.3, "speed": 70,
+    "description": "A boss: heavy hits, thick hide, slow.",
+    "abilities": [{"kind": "fireball", "damage": 35}]
+  }
+]

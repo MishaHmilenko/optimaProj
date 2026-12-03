@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Any, Iterable
 
-from core.game import AbilityFactory, Character, CharacterData, Item, ItemData
+from core.game import AbilityFactory, Character, CharacterData, Item, ItemData, effect_from_dict
 from core.game.models import AbilityData
 
 
@@ -37,12 +37,20 @@ def items_to_list(entries: Iterable[tuple[str, Item]]) -> list[dict]:
 def characters_to_list(entries: Iterable[tuple[str, Character]]) -> list[dict]:
     result = []
     for key, character in entries:
-        result.append({
+        entry = {
             "id": key,
             "data": asdict(character.data),
             "ability_names": list(character.abilities),
             "item_names": [item.name for item in character.equipment],
-        })
+        }
+        # battle-only state: written only when present, so catalog files stay clean
+        if character.effects:
+            entry["effects"] = [effect.to_dict() for effect in character.effects]
+        if character.cooldowns:
+            entry["cooldowns"] = character.cooldowns
+        if character.is_defending:
+            entry["defending"] = True
+        result.append(entry)
     return result
 
 
@@ -114,6 +122,12 @@ def catalog_from_dict(data: dict) -> tuple[list[tuple[str, Character]], list[tup
             item = items_by_name.get(item_name)
             if item is not None:
                 character.restore_equipment(item)
+        for effect in entry.get("effects", []):
+            character.apply_effect(effect_from_dict(effect))
+        for ability_name, left in entry.get("cooldowns", {}).items():
+            character.start_cooldown(ability_name, int(left))
+        if entry.get("defending"):
+            character.defend()
         characters.append((entry["id"], character))
 
     return characters, items, abilities

@@ -43,7 +43,7 @@ def test_use_ability_displays_ability_result():
 
     game.use_ability(caster, "Fireball", target)
 
-    assert displayer.messages == ["Mage hurls a Fireball at Orc for 20 damage!"]
+    assert displayer.messages == ["Mage hurls a Fireball at Orc for 20 damage! [Burn on Orc]"]
 
 
 def test_unknown_ability_displays_nothing():

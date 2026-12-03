@@ -27,7 +27,8 @@ class AbilityFactory:
             # New kind for imported talents: only a new enum member and a
             # new builder were needed - create()/from_data() are untouched.
             AbilityKind.TALENT: lambda **f: TalentAbility(
-                f["name"], f.get("description", ""), f.get("talent_type", ""), float(f.get("multiplier", 1.0))
+                f["name"], f.get("description", ""), f.get("talent_type", ""), float(f.get("multiplier", 1.0)),
+                f.get("element", ""), int(f.get("cooldown", 0)),
             ),
         }
 

@@ -14,6 +14,7 @@ Information (read-only)
   ───────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────
   ls [char|item|ability] [--filter text]                 │ list characters (default), items or abilities in the catalog
   show <id|name>                                         │ general information about a character, item or ability (with artwork links)
+  card <char_id>                                         │ presentation card of a catalog character (the GUI view model)
   sheet <char_id> [--toc] [--format plain|markdown|html] │ character sheet built with the structured-text system
   stats                                                  │ damage / healing statistics per character
 
@@ -27,20 +28,21 @@ Actions (change the catalog)
   rm <char_id>                                                   │ remove a character from the catalog (asks for confirmation)
 
 Remote database
-  Command                                          │ Description
-  ─────────────────────────────────────────────────┼─────────────────────────────────────────────
-  db <refresh|chars|weapons|show|create|equip> ... │ remote character database (genshin.jmp.blue)
+  Command                                               │ Description
+  ──────────────────────────────────────────────────────┼─────────────────────────────────────────────
+  db <refresh|chars|weapons|show|card|create|equip> ... │ remote character database (genshin.jmp.blue)
 
 Storage
-  Command          │ Description
-  ─────────────────┼────────────────────────────────────────────────
-  save [path.json] │ save the catalog (default: saves/catalog.json)
-  load [path.json] │ load a saved catalog (replaces the current one)
+  Command                │ Description
+  ───────────────────────┼──────────────────────────────────────────────────────────────────────
+  save [path.json]       │ save the catalog (default: saves/catalog.json)
+  load [path.json]       │ load a saved catalog (replaces the current one)
+  import <profiles.json> │ add custom characters from a JSON profile file (see samples/profiles)
 
 Text game
-  Command                                │ Description
-  ───────────────────────────────────────┼───────────────────────────────────────
-  game <roster|start|resume|results> ... │ turn-based battle with your characters
+  Command                                           │ Description
+  ──────────────────────────────────────────────────┼───────────────────────────────────────
+  game <roster|start|resume|results|log|config> ... │ turn-based battle with your characters
 >   [########################] 4/4 characters
   [########################] 5/5 weapons
 ✓ Database refreshed: 4 character(s) loaded.
@@ -68,12 +70,26 @@ Text game
   Weapon         Sword
   Rarity         ★★★★★
   Nation         Mondstadt
+  Affiliation    Knights of Favonius
+  Constellation  Princeps Cretaceus
+  Birthday       09-13
   A genius known as the Kreideprinz, he is the Chief Alchemist and Captain of
   the Investigation Team of the Knights of Favonius.
   Talents:
     - Favonius Bladework - Weiss (Normal Attack)
     - Abiogenesis: Solar Isotoma (Elemental Skill)
     - Rite of Progeniture: Tectonic Tide (Elemental Burst)
+  Passives:
+    - Calcite Might (Unlocked at Ascension 1)
+    - Homuncular Nature (Unlocked at Ascension 4)
+    - Flash of Genius (Unlocked Automatically)
+  Constellations:
+    - C1 Flower of Eden
+    - C2 Opening of Phanerozoic
+    - C3 Grace of Helios
+    - C4 Descent of Divinity
+    - C5 Tide of Hadaen
+    - C6 Dust of Purification
   ↗ icon-big     https://genshin.jmp.blue/characters/albedo/icon-big
   ↗ card         https://genshin.jmp.blue/characters/albedo/card
   ↗ gacha-splash https://genshin.jmp.blue/characters/albedo/gacha-splash
@@ -89,8 +105,8 @@ Text game
                  for 12s.
   ↗ icon         https://genshin.jmp.blue/weapons/skyward-blade/icon
 > ✓ Created Albedo as [c1] — Albedo [HP: 118/118, Armor: 10, Attack: 21]
-> ✓ Created Diluc as [c2] — Diluc [HP: 139/139, Armor: 13, Attack: 22]
-> ✓ Diluc equips Wolf's Gravestone [i1] — Diluc [HP: 139/139, Armor: 13, Attack: 31]
+> ✓ Created Diluc as [c2] — Diluc [HP: 137/137, Armor: 9, Attack: 21]
+> ✓ Diluc equips Wolf's Gravestone [i1] — Diluc [HP: 137/137, Armor: 9, Attack: 30]
 > ✗ Albedo cannot equip Wolf's Gravestone: needs Sword, weapon is Claymore.
 > · New character (Enter keeps the default in brackets, '-' skips optional fields)
   Name:   Health [100]:     ! 'abc' is not valid here
@@ -103,11 +119,11 @@ Text game
   Ability type:   Heal amount [15]: ✓ Created ability 'Healing Light' as [a1].
 > ✓ Equipped 'Iron Shield' on Ragnar.
 > ✓ Taught 'Healing Light' to Ragnar.
->   ID │ Name   │ HP      │ Armor │ Attack │ Vision │ Weapon   │ Rarity
-  ───┼────────┼─────────┼───────┼────────┼────────┼──────────┼───────
-  c1 │ Albedo │ 118/118 │ 10    │ 21     │ Geo    │ Sword    │ ★★★★★
-  c2 │ Diluc  │ 139/139 │ 13    │ 31     │ Pyro   │ Claymore │ ★★★★★
-  c3 │ Ragnar │ 160/160 │ 10    │ 20     │        │ Claymore │
+>   ID │ Name   │ HP      │ ATK │ ARM │ RES │ SPD │ Vision │ Weapon   │ Rarity
+  ───┼────────┼─────────┼─────┼─────┼─────┼─────┼────────┼──────────┼───────
+  c1 │ Albedo │ 118/118 │ 21  │ 10  │ 19% │ 115 │ Geo    │ Sword    │ ★★★★★
+  c2 │ Diluc  │ 137/137 │ 30  │ 9   │ 12% │ 94  │ Pyro   │ Claymore │ ★★★★★
+  c3 │ Ragnar │ 160/160 │ 20  │ 10  │ 0%  │ 100 │        │ Claymore │
 · 3 character(s). 'show <id>' for details.
 >   ID │ Name              │ Type     │ Bonuses              │ Used by
   ───┼───────────────────┼──────────┼──────────────────────┼────────
@@ -118,8 +134,10 @@ Text game
   a1 │ Healing Light │ Ragnar
 > Ragnar
   HP             ████████████████████ 160/160
-  Armor          10
   Attack         20
+  Armor          10
+  Resist         0%
+  Speed          100
   Weapon         Claymore
   Abilities:
     - Healing Light
@@ -128,8 +146,11 @@ Text game
   ↗ image        https://example.com/ragnar.png
 > Albedo — Kreideprinz
   HP             ████████████████████ 118/118
-  Armor          10
   Attack         21
+  Armor          10
+  Resist         19%
+  Speed          115
+  Crit           10% (+50% dmg)
   Vision         Geo
   Weapon         Sword
   Rarity         ★★★★★
@@ -152,25 +173,25 @@ Text game
     - Abiogenesis: Solar Isotoma
     - Rite of Progeniture: Tectonic Tide
   - Equipment
-> Ragnar attacks Diluc for 7 damage (target HP: 132/139).
-> Undone: Ragnar attacks Diluc for 7 damage (target HP: 132/139).
+> Ragnar attacks Diluc for 9 damage (target HP: 128/137).
+> Undone: Ragnar attacks Diluc for 9 damage (target HP: 128/137).
 > Combat statistics
   Character │ Actions │ Dealt │ Taken │ Healed
   ──────────┼─────────┼───────┼───────┼───────
   Diluc     │ 0       │ 0     │ 0     │ 0
   Ragnar    │ 0       │ 0     │ 0     │ 0
-> ✓ Saved catalog to saves/catalog.json
+> ✓ Saved catalog to /tmp/p13/saves/catalog.json
 > ✓ Removed Ragnar.
->   ID │ Name   │ HP      │ Armor │ Attack │ Vision │ Weapon   │ Rarity
-  ───┼────────┼─────────┼───────┼────────┼────────┼──────────┼───────
-  c1 │ Albedo │ 118/118 │ 10    │ 21     │ Geo    │ Sword    │ ★★★★★
-  c2 │ Diluc  │ 139/139 │ 13    │ 31     │ Pyro   │ Claymore │ ★★★★★
+>   ID │ Name   │ HP      │ ATK │ ARM │ RES │ SPD │ Vision │ Weapon   │ Rarity
+  ───┼────────┼─────────┼─────┼─────┼─────┼─────┼────────┼──────────┼───────
+  c1 │ Albedo │ 118/118 │ 21  │ 10  │ 19% │ 115 │ Geo    │ Sword    │ ★★★★★
+  c2 │ Diluc  │ 137/137 │ 30  │ 9   │ 12% │ 94  │ Pyro   │ Claymore │ ★★★★★
 · 2 character(s). 'show <id>' for details.
-> ✓ Loaded 3 character(s) from saves/catalog.json
->   ID │ Name   │ HP      │ Armor │ Attack │ Vision │ Weapon   │ Rarity
-  ───┼────────┼─────────┼───────┼────────┼────────┼──────────┼───────
-  c1 │ Albedo │ 118/118 │ 10    │ 21     │ Geo    │ Sword    │ ★★★★★
-  c2 │ Diluc  │ 139/139 │ 13    │ 31     │ Pyro   │ Claymore │ ★★★★★
-  c3 │ Ragnar │ 160/160 │ 10    │ 20     │        │ Claymore │
+> ✓ Loaded 3 character(s) from /tmp/p13/saves/catalog.json
+>   ID │ Name   │ HP      │ ATK │ ARM │ RES │ SPD │ Vision │ Weapon   │ Rarity
+  ───┼────────┼─────────┼─────┼─────┼─────┼─────┼────────┼──────────┼───────
+  c1 │ Albedo │ 118/118 │ 21  │ 10  │ 19% │ 115 │ Geo    │ Sword    │ ★★★★★
+  c2 │ Diluc  │ 137/137 │ 30  │ 9   │ 12% │ 94  │ Pyro   │ Claymore │ ★★★★★
+  c3 │ Ragnar │ 160/160 │ 20  │ 10  │ 0%  │ 100 │        │ Claymore │
 · 3 character(s). 'show <id>' for details.
 > 

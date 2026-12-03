@@ -14,8 +14,8 @@ import argparse
 import random
 from pathlib import Path
 
-from core.game import Game
-from data import BattleRepository, Repository, ResultsRepository
+from core.game import DEFAULT_CONFIG, Game
+from data import BattleRepository, ConfigRepository, Repository, ResultsRepository
 from infra import FileHttpClient, GenshinApiClient, IHttpClient, UrllibHttpClient
 from services import GenshinMapper, GenshinService, StatGenerator
 
@@ -41,8 +41,10 @@ def build_genshin_service(offline: bool, rng: random.Random | None = None) -> Ge
 
 def build_characters_cli(console: IConsole | None = None, *, offline: bool = False,
                          service: GenshinService | None = None, save_dir: str = "saves",
-                         rng: random.Random | None = None) -> tuple[CLI, CharactersContext]:
+                         rng: random.Random | None = None,
+                         config_path: str | None = None) -> tuple[CLI, CharactersContext]:
     cli = CLI(console)
+    config = ConfigRepository().load(config_path) if config_path else DEFAULT_CONFIG
     ctx = CharactersContext(
         catalog=Catalog(),
         game=Game(cli.as_displayer()),
@@ -52,6 +54,8 @@ def build_characters_cli(console: IConsole | None = None, *, offline: bool = Fal
         results=ResultsRepository(str(Path(save_dir) / "results.json")),
         save_path=str(Path(save_dir) / "catalog.json"),
         battle_path=str(Path(save_dir) / "battle.json"),
+        config=config,
+        config_path=config_path or "",
     )
     cli.use_strategy(CatalogInfoStrategy(ctx))
     cli.use_strategy(CatalogActionStrategy(ctx))
@@ -87,6 +91,7 @@ def parse_startup(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--load", metavar="PATH", help="load a saved catalog at start")
     parser.add_argument("--saves", default="saves", metavar="DIR", help="folder for saves and results")
     parser.add_argument("--seed", type=int, help="random seed (reproducible stats and enemy moves)")
+    parser.add_argument("--config", metavar="PATH", help="game rules JSON (e.g. config/game.json)")
     parser.add_argument("command", nargs=argparse.REMAINDER, help="run one command and exit")
     return parser.parse_args(argv)
 
@@ -116,7 +121,12 @@ def main(argv: list[str] | None = None, console: IConsole | None = None) -> int:
         return 0
 
     rng = random.Random(options.seed) if options.seed is not None else None
-    cli, ctx = build_characters_cli(console, offline=options.offline, save_dir=options.saves, rng=rng)
+    try:
+        cli, ctx = build_characters_cli(console, offline=options.offline, save_dir=options.saves, rng=rng,
+                                        config_path=options.config)
+    except (OSError, ValueError) as exc:
+        print(f"Cannot load game config: {exc}")
+        return 1
     if options.load:
         cli.exec_command(f'load "{options.load}"')
     if options.command:

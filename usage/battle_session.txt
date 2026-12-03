@@ -1,0 +1,32 @@
+import samples/profiles/heroes.json
+game roster
+card c3
+game config
+game start --team c1,c2,c3 --enemies c4
+skill 2 1
+skill 2 1
+defend
+attack
+save
+back
+game resume
+skill 3 1
+history
+attack
+attack
+attack
+attack
+attack
+attack
+attack
+attack
+attack
+attack
+attack
+attack
+attack
+attack
+attack
+game log --last 1
+game results
+exit

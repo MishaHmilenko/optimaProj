@@ -23,6 +23,7 @@ from .events import (
     ActionUndone,
     DisplayObserver,
     EventPublisher,
+    GameEvent,
     GameObserver,
     StatusReported,
 )
@@ -90,6 +91,11 @@ class Game:
 
     def equip_item(self, character: Character, item: Item) -> None:
         self.execute(EquipCommand(character, item))
+
+    def announce(self, message: str) -> None:
+        """Publish a plain event that is not an undoable action
+        (effect ticks, stuns, turn headers)."""
+        self._events.publish(GameEvent(message))
 
     def report_status(self) -> None:
         for character in self._characters:

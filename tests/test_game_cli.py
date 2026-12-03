@@ -139,7 +139,7 @@ def test_full_game_until_victory(chars):
     out = chars.run("game start --team c1 --enemies c2")
     assert chars.cli.mode.name == "battle"
     assert chars.cli.find_command("ls") is None  # catalog commands hidden in battle
-    assert "Round 1" in out
+    assert "Turn 1" in out
 
     chars.run("attack 1")
     out = chars.run("attack")
@@ -181,7 +181,7 @@ def test_invalid_target_does_not_use_the_turn(chars):
     out = chars.run("attack 9")
 
     assert "No enemy '9'" in out
-    assert "Round 1" in chars.run("status")
+    assert "Turn 1" in chars.run("status")
 
 
 def test_skill_by_number(chars):

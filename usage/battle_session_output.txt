@@ -1,0 +1,161 @@
+=== Characters catalog & text game (database: offline samples) ===
+· Type 'help' to list commands, 'exit' to quit.
+> ✓ Imported: Ragnar [c1], Elowen [c2], Kael [c3], Grimtooth [c4]
+>   ID │ Name      │ HP  │ ATK │ ARM │ RES │ SPD │ Element │ Abilities
+  ───┼───────────┼─────┼─────┼─────┼─────┼─────┼─────────┼──────────
+  c1 │ Ragnar    │ 170 │ 18  │ 14  │ 5%  │ 85  │ Geo     │ 2
+  c2 │ Elowen    │ 95  │ 20  │ 3   │ 20% │ 120 │ Hydro   │ 4
+  c3 │ Kael      │ 110 │ 24  │ 6   │ 0%  │ 160 │ Pyro    │ 3
+  c4 │ Grimtooth │ 260 │ 30  │ 10  │ 30% │ 70  │         │ 1
+> Kael
+  Ember Rogue · Pyro · Sword
+  HP             ████████████████████ 110/110
+  ATK            24
+  ARM            6
+  RES            0%
+  SPD            160
+  CRIT           25%
+  Talents:
+    - Quick Cut — Normal attack
+    - Cinder Dash — Skill
+    - Power Strike — Ability
+> Game config (defaults)
+  Setting             │ Value
+  ────────────────────┼───────────────────────────────────────────────────────────────────────
+  turn_length         │ 100
+  base_speed          │ 100
+  max_resist          │ 0.9
+  magic_resist_factor │ 1.5
+  defend_multiplier   │ 0.5
+  min_damage          │ 0
+  heal_ratio          │ 0.5
+  min_heal            │ 10
+  talent_multipliers  │ {'NORMAL_ATTACK': 1.0, 'ELEMENTAL_SKILL': 1.5, 'ELEMENTAL_BURST': 2.5}
+  talent_cooldowns    │ {'NORMAL_ATTACK': 0, 'ELEMENTAL_SKILL': 2, 'ELEMENTAL_BURST': 4}
+  ai_ability_chance   │ 0.35
+> ✓ The battle begins! Type 'help' for actions, 'status' to look around.
+— Turn 1 —
+Turn 1 — in progress
+  Your team:
+  # │ Hero     │ HP      │ ATK │ ARM │ RES │ SPD │ Effects
+  ──┼──────────┼─────────┼─────┼─────┼─────┼─────┼────────
+  1 │   Ragnar │ 170/170 │ 18  │ 14  │ 5%  │ 85  │
+  2 │   Elowen │ 95/95   │ 20  │ 3   │ 20% │ 120 │
+  3 │ > Kael   │ 110/110 │ 24  │ 6   │ 0%  │ 160 │
+  Enemies:
+  # │ Enemy       │ HP      │ ATK │ ARM │ RES │ SPD │ Effects
+  ──┼─────────────┼─────────┼─────┼─────┼─────┼─────┼────────
+  1 │   Grimtooth │ 260/260 │ 30  │ 10  │ 30% │ 70  │
+  Order          Kael@31.25 → Elowen@41.67 → Ragnar@58.82 → Grimtooth@71.43 →
+                 Kael@93.75 → Elowen@125
+  Turn of        Kael
+  Abilities:
+    - 1) Quick Cut
+    - 2) Cinder Dash
+    - 3) Power Strike
+battle> Kael uses Cinder Dash on Grimtooth for 19 damage! [Burn on Grimtooth]
+· Turn 1 · Elowen's action (HP 95/95) · enemies: 1) Grimtooth 241/260
+battle> Elowen uses Undertow on Grimtooth for 16 damage! [Wet on Grimtooth]
+· Turn 1 · Ragnar's action (HP 170/170) · enemies: 1) Grimtooth 225/260
+battle> Ragnar takes a defensive stance (damage x0.5).
+Grimtooth suffers 5 from Burn (HP 220/260).
+Grimtooth attacks Elowen for 21 damage (target HP: 74/95).
+· Turn 1 · Kael's action (HP 110/110) · enemies: 1) Grimtooth 220/260
+battle> Kael attacks Grimtooth for 11 damage (target HP: 209/260).
+— Turn 2 —
+· Turn 2 · Elowen's action (HP 74/95) · enemies: 1) Grimtooth 209/260
+battle> ✓ Battle saved to /tmp/p13/saves/battle.json
+battle> > ✓ The battle begins! Type 'help' for actions, 'status' to look around.
+Turn 2 — in progress
+  Your team:
+  # │ Hero     │ HP      │ ATK │ ARM │ RES │ SPD │ Effects
+  ──┼──────────┼─────────┼─────┼─────┼─────┼─────┼────────
+  1 │   Ragnar │ 170/170 │ 18  │ 14  │ 5%  │ 85  │
+  2 │ > Elowen │ 74/95   │ 20  │ 3   │ 20% │ 120 │
+  3 │   Kael   │ 110/110 │ 24  │ 6   │ 0%  │ 160 │
+  Enemies:
+  # │ Enemy       │ HP      │ ATK │ ARM │ RES │ SPD │ Effects
+  ──┼─────────────┼─────────┼─────┼─────┼─────┼─────┼──────────────────────────────────────────
+  1 │   Grimtooth │ 209/260 │ 30  │ 10  │ 15% │ 70  │ Burn: 7/action (1), Wet: resist -0.15 (1)
+  Order          Elowen@125 → Kael@156.25 → Ragnar@176.47 → Elowen@208.33 →
+                 Grimtooth@214.29 → Kael@218.75
+  Turn of        Elowen
+  Abilities:
+    - 1) Ripple
+    - 2) Undertow (cooldown 2)
+    - 3) Great Flood
+    - 4) Healing Light
+battle> Elowen uses Great Flood on Grimtooth for 38 damage! [Wet on Grimtooth]
+· Turn 2 · Kael's action (HP 110/110) · enemies: 1) Grimtooth 171/260
+battle> Turn 1
+  Time  │ Actor     │ Action │ Target    │ Amount │ Details
+  ──────┼───────────┼────────┼───────────┼────────┼─────────────────────────────────────
+  31.25 │ Kael      │ skill  │ Grimtooth │ 19     │ 36 magical -16 resist = 19
+  41.67 │ Elowen    │ skill  │ Grimtooth │ 16     │ 30 magical -14 resist = 16
+  58.82 │ Ragnar    │ defend │           │        │
+  71.43 │ Grimtooth │ effect │ Grimtooth │ 5      │ Burn: 7 magical -2 resist = 5
+  71.43 │ Grimtooth │ attack │ Elowen    │ 21     │ 30 physical -3 armor -5 resist = 21
+  93.75 │ Kael      │ attack │ Grimtooth │ 11     │ 24 physical -10 armor -2 resist = 11
+Turn 2
+  Time │ Actor  │ Action │ Target    │ Amount │ Details
+  ─────┼────────┼────────┼───────────┼────────┼───────────────────────────
+  125  │ Elowen │ skill  │ Grimtooth │ 38     │ 50 magical -11 resist = 38
+battle> Kael attacks Grimtooth for 11 damage (target HP: 160/260).
+· Turn 2 · Ragnar's action (HP 170/170) · enemies: 1) Grimtooth 160/260
+battle> Ragnar attacks Grimtooth for 6 damage (target HP: 154/260).
+— Turn 3 —
+· Turn 3 · Elowen's action (HP 74/95) · enemies: 1) Grimtooth 154/260
+battle> Elowen attacks Grimtooth for 17 damage CRIT! (target HP: 137/260).
+Grimtooth suffers 5 from Burn (HP 132/260).
+Grimtooth attacks Elowen for 21 damage (target HP: 53/95).
+Burn wears off Grimtooth.
+· Turn 3 · Kael's action (HP 110/110) · enemies: 1) Grimtooth 132/260
+battle> Kael attacks Grimtooth for 11 damage (target HP: 121/260).
+· Turn 3 · Kael's action (HP 110/110) · enemies: 1) Grimtooth 121/260
+battle> Kael attacks Grimtooth for 11 damage (target HP: 110/260).
+· Turn 3 · Elowen's action (HP 53/95) · enemies: 1) Grimtooth 110/260
+battle> Elowen attacks Grimtooth for 8 damage (target HP: 102/260).
+· Turn 3 · Ragnar's action (HP 170/170) · enemies: 1) Grimtooth 102/260
+battle> Ragnar attacks Grimtooth for 6 damage (target HP: 96/260).
+— Turn 4 —
+· Turn 4 · Kael's action (HP 110/110) · enemies: 1) Grimtooth 96/260
+battle> Kael attacks Grimtooth for 28 damage CRIT! (target HP: 68/260).
+Grimtooth attacks Elowen for 21 damage (target HP: 32/95).
+· Turn 4 · Elowen's action (HP 32/95) · enemies: 1) Grimtooth 68/260
+battle> Elowen attacks Grimtooth for 8 damage (target HP: 60/260).
+— Turn 5 —
+· Turn 5 · Kael's action (HP 110/110) · enemies: 1) Grimtooth 60/260
+battle> Kael attacks Grimtooth for 11 damage (target HP: 49/260).
+· Turn 5 · Ragnar's action (HP 170/170) · enemies: 1) Grimtooth 49/260
+battle> Ragnar attacks Grimtooth for 6 damage (target HP: 43/260).
+· Turn 5 · Elowen's action (HP 32/95) · enemies: 1) Grimtooth 43/260
+battle> Elowen attacks Grimtooth for 8 damage (target HP: 35/260).
+· Turn 5 · Kael's action (HP 110/110) · enemies: 1) Grimtooth 35/260
+battle> Kael attacks Grimtooth for 28 damage CRIT! (target HP: 7/260).
+Grimtooth hurls a Fireball at Elowen for 24 damage! [Burn on Elowen]
+Wet wears off Grimtooth.
+— Turn 6 —
+· Turn 6 · Ragnar's action (HP 170/170) · enemies: 1) Grimtooth 7/260
+battle> Ragnar attacks Grimtooth for 5 damage (target HP: 2/260).
+· Turn 6 · Kael's action (HP 110/110) · enemies: 1) Grimtooth 2/260
+battle> Kael attacks Grimtooth for 9 damage (target HP: 0/260).
+Grimtooth is defeated!
+Battle result: VICTORY
+  Turns          6
+  Team           Ragnar, Elowen, Kael
+  Enemies        Grimtooth
+  Survivors      Ragnar, Elowen, Kael
+  Damage dealt   260
+  Damage taken   87
+  Finished       2026-11-10T23:56:59
+✓ Result saved to /tmp/p13/saves/results.json
+> Turn 6
+  Time   │ Actor  │ Action │ Target    │ Amount │ Details
+  ───────┼────────┼────────┼───────────┼────────┼────────────────────────────────────
+  529.41 │ Ragnar │ attack │ Grimtooth │ 5      │ 18 physical -10 armor -2 resist = 5
+  531.25 │ Kael   │ attack │ Grimtooth │ 2      │ 24 physical -10 armor -4 resist = 9
+>   # │ When                │ Outcome │ Rounds │ Team                 │ Enemies   │ Dealt │ Taken
+  ──┼─────────────────────┼─────────┼────────┼──────────────────────┼───────────┼───────┼──────
+  1 │ 2026-11-10 23:56:59 │ victory │ 6      │ Ragnar, Elowen, Kael │ Grimtooth │ 260   │ 87
+· 1 battle(s), 1 victory.
+> 

@@ -39,8 +39,9 @@ class BattleSession:
         hero = self.battle.current_hero
         enemies = ", ".join(f"{i}) {e.name} {e.health}/{e.max_health}"
                             for i, e in enumerate(self.battle.enemies, 1) if e.is_alive)
-        cli.info(f"Round {self.battle.round} · {hero.name}'s turn "
-                 f"(HP {hero.health}/{hero.max_health}) · enemies: {enemies}")
+        effects = ", ".join(e.describe() for e in hero.effects)
+        cli.info(f"Turn {self.battle.turn} · {hero.name}'s action "
+                 f"(HP {hero.health}/{hero.max_health}{'; ' + effects if effects else ''}) · enemies: {enemies}")
 
     def finish(self, cli: CLI) -> None:
         result = self.battle.result()
@@ -138,10 +139,18 @@ class DefendCommand(_BattleCommand):
     aliases = ("d",)
 
     def execute(self, args: Args, cli: CLI) -> None:
-        hero = self.battle.current_hero
-        if hero is not None:
-            cli.info(f"{hero.name} takes a defensive stance.")
         self.battle.defend()
+
+
+class HistoryCommand(_BattleCommand):
+    name = "history"
+    usage = "[--last n | --turn n]"
+    description = "turn-by-turn log of the battle (damage breakdown included)"
+    aliases = ("log",)
+    takes_turn = False
+
+    def execute(self, args: Args, cli: CLI) -> None:
+        show_history(cli, self.battle, args)
 
 
 class FleeCommand(_BattleCommand):
@@ -173,16 +182,37 @@ class BattleStrategy(ICommandStrategy):
 
     def __init__(self, session: BattleSession) -> None:
         self._commands = [cls(session) for cls in (StatusCommand, AttackCommand, SkillCommand, HealCommand,
-                                                   DefendCommand, FleeCommand, BattleSaveCommand)]
+                                                   DefendCommand, HistoryCommand, FleeCommand,
+                                                   BattleSaveCommand)]
 
     def commands(self) -> Iterable[Command]:
         return self._commands
 
 
+def show_history(cli: CLI, battle: Battle, args: Args) -> None:
+    turns = battle.history
+    if args.has("turn"):
+        number = args.int_option("turn", default=0)
+        turns = [t for t in turns if t.number == number]
+        if not turns:
+            raise CommandError(f"No turn {number} yet.")
+    else:
+        turns = turns[-args.int_option("last", default=len(turns) or 1):]
+    if not turns:
+        cli.info("Nothing has happened yet.")
+    for turn in turns:
+        cli.display(turn)
+
+
 def enter_battle(cli: CLI, ctx: CharactersContext, battle: Battle) -> None:
     session = BattleSession(ctx, battle)
+    ctx.last_battle = battle
     cli.push_mode(Mode("battle", "battle> ", [BattleStrategy(session)], on_leave=session.close))
     cli.success("The battle begins! Type 'help' for actions, 'status' to look around.")
+    battle.start()  # faster enemies may act before the first hero
+    if battle.is_over:
+        session.finish(cli)
+        return
     cli.display(battle)
 
 
@@ -204,8 +234,9 @@ class RosterCommand(_GameCommand):
 
     def execute(self, args: Args, cli: CLI) -> None:
         roster = self._roster()
-        cli.table(["ID", "Name", "HP", "Armor", "Attack", "Abilities"],
-                  [[k, c.name, c.max_health, c.armor, c.attack_power, len(c.abilities)] for k, c in roster])
+        cli.table(["ID", "Name", "HP", "ATK", "ARM", "RES", "SPD", "Element", "Abilities"],
+                  [[k, c.name, c.max_health, c.attack_power, c.armor, f"{c.resist:.0%}", c.speed,
+                    c.data.vision, len(c.abilities)] for k, c in roster])
         if not roster:
             cli.info("No characters yet: 'create char' or 'db create <slug>'.")
 
@@ -236,7 +267,8 @@ class StartCommand(_GameCommand):
 
         if set(map(id, team)) & set(map(id, enemies)):
             raise CommandError("A character cannot fight on both sides.")
-        battle = Battle(Game(cli.as_displayer()), team, enemies, EnemyAI(self._rng))
+        battle = Battle(Game(cli.as_displayer()), team, enemies, EnemyAI(self._rng),
+                        config=self._ctx.config, rng=self._rng)
         enter_battle(cli, self._ctx, battle)
 
     def _ask_ids(self, cli: CLI, prompt: str, default: str | None = None) -> list[str]:
@@ -265,7 +297,7 @@ class ResumeCommand(_GameCommand):
         path = args.arg(0, self._ctx.battle_path)
         if not Path(path).is_file():
             raise CommandError(f"No saved battle at {path}")
-        battle = self._ctx.battles.load(path, Game(cli.as_displayer()), EnemyAI(self._rng))
+        battle = self._ctx.battles.load(path, Game(cli.as_displayer()), EnemyAI(self._rng), self._rng)
         enter_battle(cli, self._ctx, battle)
 
 
@@ -288,13 +320,35 @@ class ResultsCommand(_GameCommand):
         cli.info(f"{len(results)} battle(s), {wins} victor{'y' if wins == 1 else 'ies'}.")
 
 
+class LogCommand(_GameCommand):
+    name = "log"
+    usage = "[--last n | --turn n]"
+    description = "turn history of the last battle"
+
+    def execute(self, args: Args, cli: CLI) -> None:
+        if self._ctx.last_battle is None:
+            raise CommandError("No battle has been played in this session.")
+        show_history(cli, self._ctx.last_battle, args)
+
+
+class ConfigCommand(_GameCommand):
+    name = "config"
+    description = "game rules in use (loaded from --config or defaults)"
+
+    def execute(self, args: Args, cli: CLI) -> None:
+        cfg = self._ctx.config
+        cli.display(cli.style(f"Game config ({self._ctx.config_path or 'defaults'})", "bold", "cyan"))
+        cli.table(["Setting", "Value"], [[k, v] for k, v in cfg.to_dict().items()], max_width=80)
+
+
 class GameStrategy(ICommandStrategy):
     name = "game"
     title = "Text game"
 
     def __init__(self, ctx: CharactersContext, rng: random.Random | None = None) -> None:
         rng = rng or random.Random()
-        sub = [cls(ctx, rng) for cls in (RosterCommand, StartCommand, ResumeCommand, ResultsCommand)]
+        sub = [cls(ctx, rng) for cls in (RosterCommand, StartCommand, ResumeCommand, ResultsCommand,
+                                         LogCommand, ConfigCommand)]
         self._commands = [CommandGroup("game", "turn-based battle with your characters", sub)]
 
     def commands(self) -> Iterable[Command]:

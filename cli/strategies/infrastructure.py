@@ -6,6 +6,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Iterable
 
+from core.game import ProfileBuilder
+from services import CharacterCardFactory
+
 from ..framework import CLI, Args, Command, CommandError, CommandGroup, ICommandStrategy, UsageError
 from ..state import CharactersContext
 from .catalog_info import stars
@@ -139,12 +142,24 @@ class DbEquip(_DbCommand):
         cli.success(f"{character.name} equips {weapon.name} [{key}] — {character}")
 
 
+class DbCard(_DbCommand):
+    name = "card"
+    usage = "<slug>"
+    description = "presentation card (GUI view model) of a database character"
+    min_args = 1
+
+    def execute(self, args: Args, cli: CLI) -> None:
+        profile = self._service.profile(args.positional[0])
+        cli.display(CharacterCardFactory().from_profile(profile))
+        cli.info("Combat stats are rolled by rarity; 'db create' rolls them again.")
+
+
 class DatabaseStrategy(ICommandStrategy):
     name = "database"
     title = "Remote database"
 
     def __init__(self, ctx: CharactersContext) -> None:
-        sub = [cls(ctx) for cls in (DbRefresh, DbChars, DbWeapons, DbShow, DbCreate, DbEquip)]
+        sub = [cls(ctx) for cls in (DbRefresh, DbChars, DbWeapons, DbShow, DbCard, DbCreate, DbEquip)]
         self._commands = [CommandGroup("db", "remote character database (genshin.jmp.blue)", sub)]
 
     def commands(self) -> Iterable[Command]:
@@ -203,12 +218,42 @@ class LoadCommand(Command):
         cli.success(f"Loaded {len(state['characters'])} character(s) from {path}")
 
 
+class ImportCommand(Command):
+    name = "import"
+    usage = "<profiles.json>"
+    description = "add custom characters from a JSON profile file (see samples/profiles)"
+    min_args = 1
+
+    def __init__(self, ctx: CharactersContext) -> None:
+        self._ctx = ctx
+
+    def execute(self, args: Args, cli: CLI) -> None:
+        path = args.positional[0]
+        if not Path(path).is_file():
+            raise CommandError(f"No such file: {path}")
+        report = self._ctx.profiles.load(path)
+        builder = ProfileBuilder(self._ctx.config)
+        catalog = self._ctx.catalog
+        added = []
+        for profile in report.profiles:
+            if catalog.find_character(profile.name) is not None:
+                cli.warn(f"Skipped '{profile.name}': a character with this name already exists.")
+                continue
+            added.append(f"{profile.name} [{catalog.add_character(builder.build(profile))}]")
+        for error in report.errors:
+            cli.warn(f"Skipped entry {error}")
+        if added:
+            cli.success("Imported: " + ", ".join(added))
+        else:
+            cli.info("Nothing imported.")
+
+
 class StorageStrategy(ICommandStrategy):
     name = "storage"
     title = "Storage"
 
     def __init__(self, ctx: CharactersContext) -> None:
-        self._commands = [SaveCommand(ctx), LoadCommand(ctx)]
+        self._commands = [SaveCommand(ctx), LoadCommand(ctx), ImportCommand(ctx)]
 
     def commands(self) -> Iterable[Command]:
         return self._commands

@@ -32,6 +32,11 @@ class CharacterData:
     description: str = ""
     slug: str = ""
     images: dict[str, str] = field(default_factory=dict)
+    # combat stats added in practical 14 (defaults keep old saves valid)
+    resist: float = 0.0          # share of damage ignored after armor, 0..1
+    speed: int = 100             # 100 = one action per turn
+    crit_chance: float = 0.0     # 0..1
+    crit_damage: float = 0.5     # extra damage on a crit (+50%)
 
 
 @dataclass

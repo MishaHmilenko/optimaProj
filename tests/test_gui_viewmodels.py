@@ -30,7 +30,7 @@ def test_database_cards_have_portraits_and_info(vms):
     names = [item.name for item in shown[-1]]
     assert names == ["Albedo", "Bennett", "Diluc", "Xiangling"]
     albedo = shown[-1][0]
-    assert albedo.image_path.endswith("characters/albedo/icon-big.png")
+    assert albedo.image_path.replace("\\", "/").endswith("characters/albedo/icon-big.png")
     assert albedo.card.element == "Geo" and albedo.card.stars == "★★★★★"
     assert albedo.short_info == "Geo · Sword · Mondstadt"
     assert "з портретом: 4" in catalog.status and not catalog.busy

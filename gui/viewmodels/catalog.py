@@ -65,9 +65,11 @@ class FetchResult:
 
 
 class CatalogViewModel:
-    def __init__(self, ctx, run_command: Callable[[str], bool] | None = None) -> None:
+    def __init__(self, ctx, run_command: Callable[[str], bool] | None = None,
+                 offline_factory: Callable[[], object] | None = None, offline: bool = False) -> None:
         self._ctx = ctx
-        self._service = ctx.service
+        self._offline_factory = offline_factory
+        self.offline = offline
         self._factory = CharacterCardFactory()
         self._run_command = run_command
         self._items: dict[str, list[CardItem]] = {"database": [], "mine": []}
@@ -81,6 +83,12 @@ class CatalogViewModel:
         self.cards_changed = Event()      # (list[CardItem])
         self.status_changed = Event()     # (str)
         self.busy_changed = Event()       # (bool)
+        self.offline_offered = Event()    # (error) - the API failed, samples are available
+        self.offline_changed = Event()    # (bool)
+
+    @property
+    def _service(self):
+        return self._ctx.service
 
     # -- state ---------------------------------------------------------------------------
 
@@ -166,7 +174,27 @@ class CatalogViewModel:
 
     def fail(self, error: Exception) -> None:
         self._set_busy(False)
-        self._set_status(f"Помилка: {error}. Спробуйте режим --offline.")
+        if self.can_go_offline:
+            self._set_status(f"Помилка: {error}. Можна перейти в офлайн-режим зі зразками.")
+            self.offline_offered.emit(error)
+        else:
+            self._set_status(f"Помилка: {error}.")
+
+    @property
+    def can_go_offline(self) -> bool:
+        return not self.offline and self._offline_factory is not None
+
+    def go_offline(self) -> None:
+        """Switch the whole app (catalog and game commands) to the bundled
+        samples - the API is down, but the program stays usable."""
+        if not self.can_go_offline:
+            return
+        self._ctx.service = self._offline_factory()
+        self._ctx.api_cache = None
+        self._profiles.clear()
+        self.offline = True
+        self.offline_changed.emit(True)
+        self._set_status("Офлайн-режим: вбудовані зразки персонажів.")
 
     def load_database(self) -> None:
         """Synchronous variant (tests, scripts)."""

@@ -1,8 +1,42 @@
-# OOP course project — characters catalog & text game (practicals 13–16: CLI, business logic, persistence, GUI)
+# OOP course project — characters catalog & text game (practicals 13–17: CLI, business logic, persistence, GUI, deployment)
 
-Design document: **[DESIGN.md](DESIGN.md)** — architecture, console interface (section 3) and business logic with all game formulas (section 5), persistence: saves, autosave, portrait cache (section 6), the PyQt6 GUI (section 7).
+Design document: **[DESIGN.md](DESIGN.md)** — architecture, console interface (section 3) and business logic with all game formulas (section 5), persistence: saves, autosave, portrait cache (section 6), the PyQt6 GUI (section 7), build and deployment (section 8).
 Earlier practicals: [BEHAVIORAL_PATTERNS.md](BEHAVIORAL_PATTERNS.md) (11), [PATTERNS.md](PATTERNS.md) (9),
 [FILEMAN.md](FILEMAN.md) (12, `python3 files.py`).
+
+## Install
+
+**Ready-made programs (no Python needed)** — download from
+[Releases](https://github.com/MishaHmilenko/optimaProj/releases/latest):
+
+| OS | File | Start |
+|---|---|---|
+| Windows 10/11 x64 | `OptimaProj-<ver>-windows-x64.zip` | unzip → `OptimaProj\OptimaProj.exe` (keep `_internal\` next to it); SmartScreen: *More info → Run anyway* |
+| macOS 12+ Apple Silicon | `OptimaProj-<ver>-macos-arm64.zip` | unzip → move `OptimaProj.app` to Applications; first start: right-click → *Open* (unsigned app) |
+| Linux x64 | `OptimaProj-<ver>-linux-x64.zip` | unzip → `./OptimaProj/OptimaProj` (needs libEGL, libxkbcommon, fontconfig) |
+
+Each archive also has `optimaproj-cli/` — the console version without Qt.
+
+**As a Python package** (Python 3.11+; pipx keeps it in its own environment):
+
+    pipx install "optimaproj[gui] @ git+https://github.com/MishaHmilenko/optimaProj.git"
+    optimaproj-gui                 # window
+    optimaproj --chars --offline   # console
+
+**From source** (development):
+
+    git clone https://github.com/MishaHmilenko/optimaProj.git && cd optimaProj
+    python3 -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+    pip install -r requirements.txt                         # PyQt6 + pytest
+    python3 main.py --gui --offline
+
+**Build the release yourself** (on the OS you build for; PyInstaller cannot cross-compile):
+
+    pip install -r requirements.txt pyinstaller build
+    python scripts/build_release.py --packages     # -> release/*.zip, *.whl, *.tar.gz, SHA256SUMS
+
+Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: builds and tests Windows, macOS and
+Linux programs and publishes them as a GitHub Release.
 
 ## Run
 
@@ -14,6 +48,7 @@ Earlier practicals: [BEHAVIORAL_PATTERNS.md](BEHAVIORAL_PATTERNS.md) (11), [PATT
     python3 main.py --chars --offline db chars # run one command and exit
     python3 main.py --chars --continue         # continue from the last save (with the unfinished battle)
     python3 main.py --text                     # structured text documents
+    python3 main.py --version
 
 Other options: `--load SLOT|PATH` (load a save at start), `--home DIR` (keep data and cache in one
 folder), `--saves DIR` (saves only), `--no-autosave`, `--seed N` (reproducible stats and enemy moves),

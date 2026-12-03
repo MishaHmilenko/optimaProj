@@ -22,7 +22,7 @@ from pathlib import Path
 from core.game import DEFAULT_CONFIG, Game
 from data import BattleRepository, ConfigRepository, Repository, ResultsRepository, SaveRepository
 from infra import (AppPaths, CachingHttpClient, FileHttpClient, GenshinApiClient, IHttpClient, ImageCache,
-                   UrllibHttpClient)
+                   UrllibHttpClient, __version__, resource)
 
 from .autosave import Autosaver
 from services import GenshinMapper, GenshinService, StatGenerator
@@ -38,7 +38,7 @@ from .strategies import (
 )
 from .text_cli import TextDocumentStrategy, TextNavigator
 
-SAMPLES_DIR = Path(__file__).resolve().parent.parent / "samples" / "genshin"
+SAMPLES_DIR = resource("samples", "genshin")
 MODES = {"chars": "characters catalog and text game", "text": "structured text document",
          "gui": "graphical window (cards + game)"}
 
@@ -111,7 +111,8 @@ def _offer_save(cli: CLI, ctx: CharactersContext) -> None:
 
 
 def parse_startup(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="main.py", description="Characters catalog / text game CLI")
+    parser = argparse.ArgumentParser(prog="optimaproj", description="Characters catalog / text game")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--chars", "--characters", "-c", dest="mode", action="store_const", const="chars")
     group.add_argument("--text", "-t", dest="mode", action="store_const", const="text")
@@ -124,6 +125,7 @@ def parse_startup(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--home", metavar="DIR", help="keep all data and cache in this folder")
     parser.add_argument("--saves", metavar="DIR", help="folder for saves and results (default: app data folder)")
     parser.add_argument("--no-autosave", dest="autosave", action="store_false", help="turn autosave off")
+    parser.add_argument("--self-test", metavar="PNG", help=argparse.SUPPRESS)  # GUI: screenshot and quit
     parser.add_argument("--seed", type=int, help="random seed (reproducible stats and enemy moves)")
     parser.add_argument("--config", metavar="PATH", help="game rules JSON (e.g. config/game.json)")
     parser.add_argument("command", nargs=argparse.REMAINDER, help="run one command and exit")
@@ -136,8 +138,28 @@ def choose_mode(cli: CLI) -> str:
     return cli.dialog.choose("Mode", labels).split(" ")[0]
 
 
+def _utf8_output() -> None:
+    """Windows writes pipes/files in the ANSI code page (cp1252), which
+    cannot encode ✓, ★ or Ukrainian text: use UTF-8 there and never crash
+    on an unencodable character. (A no-op for the GUI build, which has no
+    stdout.)"""
+    import sys
+    for stream in (sys.stdout, sys.stderr):
+        if stream is None or not hasattr(stream, "reconfigure"):
+            continue
+        try:
+            if stream.isatty():
+                stream.reconfigure(errors="replace")
+            else:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):
+            pass
+
+
 def main(argv: list[str] | None = None, console: IConsole | None = None) -> int:
     import sys
+    if console is None:
+        _utf8_output()
     options = parse_startup(sys.argv[1:] if argv is None else argv)
     mode = options.mode
     if mode is None:
@@ -155,7 +177,7 @@ def main(argv: list[str] | None = None, console: IConsole | None = None) -> int:
             return 1
         return run_gui(offline=options.offline, home=options.home, seed=options.seed,
                        config_path=options.config, saves=options.saves, autosave=options.autosave,
-                       resume=options.resume)
+                       resume=options.resume, self_test=options.self_test)
 
     if mode == "text":
         cli, _ = build_text_cli(console)
@@ -192,3 +214,19 @@ def main(argv: list[str] | None = None, console: IConsole | None = None) -> int:
 
 def _quote(token: str) -> str:
     return f'"{token}"' if " " in token else token
+
+
+def run() -> None:
+    """Console entry point (`optimaproj`, PyInstaller `optimaproj-cli`)."""
+    import sys
+    sys.exit(main())
+
+
+def run_gui() -> None:
+    """Window entry point (`optimaproj-gui`, PyInstaller `OptimaProj`):
+    the GUI mode by default, other options still apply."""
+    import sys
+    argv = sys.argv[1:]
+    if not any(a in ("--chars", "-c", "--text", "-t", "--gui", "-g") for a in argv):
+        argv = ["--gui", *argv]
+    sys.exit(main(argv))

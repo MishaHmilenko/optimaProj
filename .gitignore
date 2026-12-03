@@ -4,3 +4,8 @@ __pycache__/
 .venv/
 saves/
 state_*.json
+build/
+dist/
+release/
+*.egg-info/
+*.spec.bak

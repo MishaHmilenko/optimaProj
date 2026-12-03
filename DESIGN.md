@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | Автор | Хміленко М. |
-| Версія | 1.6 (практичне 13 — командний інтерфейс; 14 — бізнес-логіка; 15 — постійність; 16 — графічний інтерфейс) |
-| Мова / середовище | Python 3.10+; PyQt6 — лише для графічного інтерфейсу, pytest — для тестів |
-| Статус | CLI, бізнес-логіка, збереження й графічний інтерфейс (PyQt6) |
+| Версія | 1.7 (практичне 13 — командний інтерфейс; 14 — бізнес-логіка; 15 — постійність; 16 — графічний інтерфейс; 17 — розгортання) |
+| Мова / середовище | Python 3.11+; PyQt6 — лише для графічного інтерфейсу, pytest — для тестів; збірка — PyInstaller |
+| Статус | Випуск 1.0.0: готові програми для Windows, macOS і Linux (GitHub Releases) |
 
 ## 1. Огляд
 
@@ -374,7 +374,7 @@ class HealAllCommand(Command):
 
 ## 4. Тестування
 
-* `pytest` — 435 тестів; CLI тестується наскрізно через `BufferConsole` (скриптовані відповіді
+* `pytest` — 446 тестів (CI: Windows, macOS, Linux); CLI тестується наскрізно через `BufferConsole` (скриптовані відповіді
   діалогам, перевірка виводу конкретної команди) і офлайн-клієнт API (`FileHttpClient`).
 * `tests/test_cli.py` — парсер, `Args`, фасад, групи, режими, віджети, діалоги, команди каталогу.
 * `tests/test_remote_cli.py` — `db …`, посилання на графіку, `sheet`, збереження персонажів із бази.
@@ -383,6 +383,7 @@ class HealAllCommand(Command):
   кулдауни, стан, DoT, збереження/відновлення бою, `GameConfig`, профілі з API та з файлів, `CharacterCard`.
 * `tests/test_persistence.py` — збереження та кеш (розділ 6.8).
 * `tests/test_gui_viewmodels.py`, `tests/test_gui_qt.py` — графічний інтерфейс (розділ 7.5).
+* `tests/test_deployment.py` — пакування: ресурси у збірці й у wheel, точки входу, версія, офлайн-перехід вікна.
 * `usage/*_session.txt` + `*_output.txt` — записані демонстраційні сесії:
   `python3 main.py --chars --offline --seed 13 < usage/catalog_session.txt`,
   `python3 main.py --chars --offline --seed 5 < usage/battle_session.txt` (імпорт героїв, бій, історія,
@@ -1233,7 +1234,137 @@ classDiagram
 * Вікно запущено на macOS (платформа cocoa): каталог завантажується у фоні й показує портрети
   з кешу.
 
-## 8. Відомі обмеження й подальші кроки
+## 8. Збірка та розгортання (практичне 17)
+
+Користувачі отримують програму трьома способами, від найпростішого до найгнучкішого:
+
+| Спосіб | Для кого | Що отримує користувач | Залежності на його машині |
+|---|---|---|---|
+| **Готові програми** з GitHub Release (PyInstaller) | Звичайний користувач | Архів: `OptimaProj.exe` + `_internal\` (Windows), `OptimaProj.app` (macOS), `OptimaProj/OptimaProj` (Linux), плюс консольна `optimaproj-cli` | Немає. Python, Qt і всі бібліотеки вже всередині |
+| **Python-пакет** (wheel / sdist) через `pipx` | Користувач із Python | Команди `optimaproj-gui` та `optimaproj` в окремому середовищі | Python 3.11+, PyQt6 ставиться автоматично (`[gui]`) |
+| **Початковий код** (git clone) | Розробник | Увесь репозиторій, тести, скрипти збірки | Python 3.11+, `pip install -r requirements.txt` |
+
+Інсталятор (MSI/DMG) і маркетплейси свідомо не використовуються. Для навчального застосунку
+достатньо розпакувати архів, а підпис коду (Authenticode, Apple notarization) потребує платних
+сертифікатів. Наслідки описані в 8.6.
+
+### 8.1 Структура збірки: «exe + бібліотеки»
+
+У Python немає окремої компіляції в `.dll`. Роль бібліотек відіграють пакети шарів, і PyInstaller
+збирає їх в один застосунок разом з інтерпретатором:
+
+```mermaid
+flowchart LR
+    subgraph SRC["Початковий код (шари)"]
+        E1["gui_main.py<br/>(вхід: вікно)"]
+        E2["main.py<br/>(вхід: консоль)"]
+        L["cli · gui · core · data<br/>services · infra · fileman"]
+        D["samples/ · config/<br/>(дані)"]
+    end
+    subgraph PI["PyInstaller (release)"]
+        A["аналіз імпортів"]
+        B["байткод -O<br/>(без assert/__debug__)"]
+        C["+ Python runtime<br/>+ Qt 6 (лише QtCore/Gui/Widgets<br/>і потрібні плагіни)"]
+    end
+    subgraph OUT["Результат"]
+        W["OptimaProj(.exe/.app)<br/>віконний, без консолі"]
+        K["optimaproj-cli(.exe)<br/>консольний, без Qt"]
+        I["_internal/<br/>base_library.zip, python3.dll,<br/>Qt6*.dll, PyQt6/*.pyd, samples/"]
+    end
+    E1 & E2 & L & D --> A --> B --> C
+    C --> W & K
+    W & K -.-> I
+```
+
+* **Дві точки входу:**
+  * `gui_main.py` → `cli.app.run_gui` (вікно за замовчуванням, усі параметри консолі працюють);
+  * `main.py` → `cli.app.main`.
+  Консольна збірка виключає PyQt6 (`--exclude-module`), тому вона в 3–4 рази менша.
+* **Режим onedir** (виконуваний файл + тека `_internal`), а не onefile: запуск миттєвий, бо нічого
+  не розпаковується в TEMP при кожному старті, а антивіруси рідше реагують.
+* **Release-конфігурація:**
+  * байткод оптимізується (`python -O`: прибрано `assert` і блоки `__debug__`);
+  * у віконної програми немає консолі (`--windowed`);
+  * `pytest` і `tkinter` виключені;
+  * для macOS задано bundle identifier `io.github.mishahmilenko.optimaproj`.
+* **Дані** (`samples/`, `config/`) кладуться всередину збірки. Шукає їх `infra/resources.py`,
+  у такому порядку:
+  1. теку PyInstaller (`sys._MEIPASS`);
+  2. репозиторій;
+  3. `<prefix>/share/optimaproj` для wheel.
+  Тому `import samples/profiles/heroes.json` і `--offline` працюють з будь-якої поточної теки.
+
+### 8.2 Python-пакет
+
+`pyproject.toml` (setuptools) описує пакет `optimaproj`:
+
+* версія береться з одного місця — `infra/version.py` (його ж показують `--version` і заголовок вікна);
+* `[project.scripts] optimaproj` і `[project.gui-scripts] optimaproj-gui` — на Windows друга
+  команда запускається без вікна консолі;
+* `[project.optional-dependencies]`: `gui` (PyQt6), `test`, `build`. Ядро не має жодної залежності;
+* `data-files` ставить зразки й конфіг у `share/optimaproj`. Тест перевіряє, що в списку є кожен файл
+  з `samples/` і `config/`.
+
+### 8.3 Конвеєр релізу (GitHub Actions)
+
+```mermaid
+flowchart TD
+    T(["git push tag v1.0.0"]) --> M
+    subgraph M["build — матриця ОС (паралельно)"]
+        direction LR
+        WIN["windows-latest"]
+        MAC["macos-latest (arm64)"]
+        LIN["ubuntu-22.04<br/>+ wheel/sdist"]
+    end
+    M --> S1["pytest (446 тестів)"]
+    S1 --> S2["scripts/build_release.py<br/>PyInstaller ×2"]
+    S2 --> S3["smoke test: optimaproj-cli --offline db chars"]
+    S3 --> S4["GUI self-test: OptimaProj --offline --self-test shot.png<br/>(Qt offscreen; вікно завантажує картки й знімає себе)"]
+    S4 --> S5["zip + INSTALL.txt + SHA256SUMS"]
+    S5 --> P["publish: GitHub Release<br/>(архіви, wheel, sdist, SHA256SUMS, скриншоти)"]
+```
+
+* `.github/workflows/tests.yml` — тести на кожен push у `main` на Windows, macOS і Linux.
+* `.github/workflows/release.yml` — запускається тегом `v*`. Кожна ОС збирає власні програми,
+  бо PyInstaller не вміє збирати під іншу ОС. Публікація відбувається, лише якщо всі збірки
+  пройшли тести й перевірки.
+* Linux-збірка робиться на `ubuntu-22.04`: програма, зібрана зі старішою glibc, запускається
+  й на новіших дистрибутивах.
+* **Перевірка зібраних файлів, а не лише коду.** `build_release.py` запускає зібрану консольну
+  програму та зібране вікно (`--self-test`). Якщо збірка не стартує, не знаходить зразки або не
+  показує картки, реліз не створюється. Знімок вікна кожної ОС додається до релізу.
+
+### 8.4 Збірка вручну
+
+```
+pip install -r requirements.txt pyinstaller build
+python scripts/build_release.py --packages
+```
+
+Результат у `release/`: `OptimaProj-<версія>-<ос>-<арх>.zip`, `optimaproj-<версія>-py3-none-any.whl`,
+`optimaproj-<версія>.tar.gz`, `SHA256SUMS-<платформа>.txt`, `screenshot-<платформа>.png`.
+Проміжні файли лежать у `build/` (у git не потрапляють).
+
+### 8.5 Що стоїть у користувача після встановлення
+
+| Що | Де | Хто змінює |
+|---|---|---|
+| Програма | Розпакована тека або `.app` (будь-де) | Лише оновлення (заміна теки) |
+| Сейви, автосейв, результати | Системна тека даних (розділ 6.2) | Програма |
+| Кеш портретів і відповідей API | Системна тека кешу | Програма. Можна видалити без втрати даних |
+
+Оновлення — це заміна теки програми. Дані користувача лежать окремо й не зачіпаються,
+а формат сейвів версіонований (розділ 6.4).
+
+### 8.6 Обмеження розгортання
+
+* Збірки не підписані: Windows SmartScreen і macOS Gatekeeper попереджають при першому запуску.
+  Обхід описано в `INSTALL.txt`, README та нотатках релізу.
+* macOS-збірка лише для Apple Silicon (arm64). Для Intel Mac використовуйте pipx або джерела.
+* Linux-збірці потрібні системні бібліотеки Qt (libEGL, libxkbcommon, fontconfig), які є
+  в будь-якому настільному дистрибутиві.
+
+## 9. Відомі обмеження й подальші кроки
 
 * Публічне API `genshin.jmp.blue` періодично недоступне (під час написання повертало HTTP 521) —
   для роботи та тестів є `--offline` зі зразками в `samples/genshin` (у тому числі невеликі PNG-портрети
@@ -1246,4 +1377,5 @@ classDiagram
   можливе розширення поверх тих самих ViewModel.
 * Справжні портрети API в офлайн-зразках замінено згенерованими заглушками (API недоступне);
   онлайн завантажуються справжні PNG/WEBP, Qt показує обидва формати.
+* Вікно, якщо API недоступне, пропонує перейти в офлайн-режим (вбудовані зразки) без перезапуску.
 * Можливі розширення правил: елементальні реакції між двома стихіями, енергія для ульт, щити.

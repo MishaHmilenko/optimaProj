@@ -426,11 +426,11 @@ def test_db_images_reports_missing_pictures(chars):
 
 
 def test_cards_show_local_portrait(chars):
-    out = chars.run("db card bennett")
+    out = chars.run("db card bennett").replace("\\", "/")
     assert "Portrait" in out and "bennett/icon-big.png" in out
 
     chars.run("db create bennett")
-    assert "bennett/icon-big.png" in chars.run("card c1")
+    assert "bennett/icon-big.png" in chars.run("card c1").replace("\\", "/")
 
 
 def test_db_cache_stats_and_clear(chars):

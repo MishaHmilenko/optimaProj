@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QProgressBar, QPushButton,
+from PyQt6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QProgressBar,
+                             QPushButton,
                              QScrollArea, QSplitter, QVBoxLayout, QWidget)
 
 from gui.viewmodels import CardItem, CatalogViewModel
@@ -119,6 +120,16 @@ class CatalogView(QWidget):
         vm.cards_changed.subscribe(self.show_cards)
         vm.status_changed.subscribe(self.status.setText)
         vm.busy_changed.subscribe(self._busy)
+        vm.offline_offered.subscribe(self._offer_offline)
+
+    def _offer_offline(self, error) -> None:
+        answer = QMessageBox.question(
+            self, "База недоступна",
+            f"Не вдалося завантажити базу персонажів:\n{error}\n\n"
+            "Перейти в офлайн-режим із вбудованими зразками?")
+        if answer == QMessageBox.StandardButton.Yes:
+            self.vm.go_offline()
+            self.load()
 
     def _source_changed(self) -> None:
         source = self.source.currentData()

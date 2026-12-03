@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "optimaproj"
+dynamic = ["version"]
+description = "Characters catalog (Genshin Impact API) and turn-based text game: console and PyQt6 window"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Misha Hmilenko" }]
+dependencies = []
+
+[project.optional-dependencies]
+gui = ["PyQt6>=6.5"]
+test = ["pytest>=7", "pytest-mock>=3"]
+build = ["pyinstaller>=6.11", "build>=1.0"]
+
+[project.scripts]
+optimaproj = "cli.app:run"
+
+[project.gui-scripts]
+optimaproj-gui = "cli.app:run_gui"
+
+[project.urls]
+Homepage = "https://github.com/MishaHmilenko/optimaProj"
+
+[tool.setuptools.dynamic]
+version = { attr = "infra.version.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["cli*", "core*", "data*", "infra*", "services*", "gui*", "fileman*"]
+
+# bundled data: offline samples, profiles, default game rules (see infra/resources.py)
+[tool.setuptools.data-files]
+"share/optimaproj/samples/genshin" = ["samples/genshin/*.json"]
+"share/optimaproj/samples/genshin/characters" = ["samples/genshin/characters/*.json"]
+"share/optimaproj/samples/genshin/characters/albedo" = ["samples/genshin/characters/albedo/*.png"]
+"share/optimaproj/samples/genshin/characters/bennett" = ["samples/genshin/characters/bennett/*.png"]
+"share/optimaproj/samples/genshin/characters/diluc" = ["samples/genshin/characters/diluc/*.png"]
+"share/optimaproj/samples/genshin/characters/xiangling" = ["samples/genshin/characters/xiangling/*.png"]
+"share/optimaproj/samples/genshin/weapons" = ["samples/genshin/weapons/*.json"]
+"share/optimaproj/samples/profiles" = ["samples/profiles/*.json"]
+"share/optimaproj/config" = ["config/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

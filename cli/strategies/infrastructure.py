@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Iterable
 
 from core.game import ProfileBuilder
+from infra import resource
 from services import CharacterCardFactory
 
 from ..framework import CLI, Args, Command, CommandError, CommandGroup, ICommandStrategy, UsageError
@@ -29,7 +30,11 @@ class _DbCommand(Command):
         if ctx.service is None:
             raise ValueError("database commands need a GenshinService")
         self._ctx = ctx
-        self._service = ctx.service
+
+    @property
+    def _service(self):
+        # read on every call: the GUI may switch the context to offline samples
+        return self._ctx.service
 
 
 class DbRefresh(_DbCommand):
@@ -372,6 +377,8 @@ class ImportCommand(Command):
 
     def execute(self, args: Args, cli: CLI) -> None:
         path = args.positional[0]
+        if not Path(path).is_file() and resource(path).is_file():
+            path = str(resource(path))  # bundled samples work from any folder
         if not Path(path).is_file():
             raise CommandError(f"No such file: {path}")
         report = self._ctx.profiles.load(path)

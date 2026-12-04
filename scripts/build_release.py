@@ -152,6 +152,10 @@ def gui_self_test(dist: Path, out: Path, tag: str) -> Path:
         exe = dist / APP_NAME / (f"{APP_NAME}.exe" if sys.platform == "win32" else APP_NAME)
     shot = out / f"screenshot-{tag}.png"
     env = dict(os.environ, QT_QPA_PLATFORM=os.environ.get("QT_QPA_PLATFORM", "offscreen"))
+    if sys.platform == "win32" and "QT_QPA_FONTDIR" not in env:
+        # the headless "offscreen" platform does not see the Windows font folder
+        # (a real window does); without it the screenshot shows boxes instead of text
+        env["QT_QPA_FONTDIR"] = str(Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts")
     result = subprocess.run([str(exe), "--offline", "--home", str(ROOT / "build" / "smoke-gui"),
                              "--self-test", str(shot)], env=env, capture_output=True, text=True, timeout=180)
     print(result.stdout[-300:], result.stderr[-500:])

@@ -5,7 +5,7 @@
 | Автор | Хміленко М. |
 | Версія | 1.7 (практичне 13 — командний інтерфейс; 14 — бізнес-логіка; 15 — постійність; 16 — графічний інтерфейс; 17 — розгортання) |
 | Мова / середовище | Python 3.11+; PyQt6 — лише для графічного інтерфейсу, pytest — для тестів; збірка — PyInstaller |
-| Статус | Випуск 1.0.1: готові програми для Windows, macOS і Linux (GitHub Releases) |
+| Статус | Випуск 1.0.2: готові програми для Windows, macOS і Linux (GitHub Releases) |
 
 ## 1. Огляд
 
@@ -1309,7 +1309,7 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    T(["git push tag v1.0.1"]) --> M
+    T(["git push tag v1.0.2"]) --> M
     subgraph M["build — матриця ОС (паралельно)"]
         direction LR
         WIN["windows-latest"]

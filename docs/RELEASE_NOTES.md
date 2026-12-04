@@ -1,4 +1,4 @@
-# OptimaProj 1.0.1
+# OptimaProj 1.0.2
 
 Каталог персонажів Genshin Impact і покрокова текстова гра: віконний застосунок (PyQt6)
 і консольна версія. Python на комп'ютері користувача **не потрібен**.
@@ -7,10 +7,10 @@
 
 | Система | Файл | Як запустити |
 |---|---|---|
-| Windows 10/11 (x64) | `OptimaProj-1.0.1-windows-x64.zip` | Розпакувати → `OptimaProj\OptimaProj.exe` (папка `_internal` має лежати поруч). SmartScreen: «Докладніше» → «Виконати все одно» |
-| macOS 12+ (Apple Silicon) | `OptimaProj-1.0.1-macos-arm64.zip` | Розпакувати → перетягнути `OptimaProj.app` у «Програми». Перший запуск: правий клік → «Відкрити» → «Відкрити» (застосунок не підписаний) |
-| Linux x64 (glibc 2.35+) | `OptimaProj-1.0.1-linux-x64.zip` | Розпакувати → `./OptimaProj/OptimaProj` |
-| Будь-яка ОС з Python 3.11+ | `optimaproj-1.0.1-py3-none-any.whl` | `pipx install "optimaproj[gui] @ <шлях до .whl>"` → `optimaproj-gui`, `optimaproj` |
+| Windows 10/11 (x64) | `OptimaProj-1.0.2-windows-x64.zip` | Розпакувати → `OptimaProj\OptimaProj.exe` (папка `_internal` має лежати поруч). SmartScreen: «Докладніше» → «Виконати все одно» |
+| macOS 12+ (Apple Silicon) | `OptimaProj-1.0.2-macos-arm64.zip` | Розпакувати → перетягнути `OptimaProj.app` у «Програми». Перший запуск: правий клік → «Відкрити» → «Відкрити» (застосунок не підписаний) |
+| Linux x64 (glibc 2.35+) | `OptimaProj-1.0.2-linux-x64.zip` | Розпакувати → `./OptimaProj/OptimaProj` |
+| Будь-яка ОС з Python 3.11+ | `optimaproj-1.0.2-py3-none-any.whl` | `pipx install "optimaproj[gui] @ <шлях до .whl>"` → `optimaproj-gui`, `optimaproj` |
 
 У кожному архіві є дві програми:
 

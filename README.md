@@ -1,6 +1,20 @@
-# OOP course project — characters catalog & text game (practicals 13–17: CLI, business logic, persistence, GUI, deployment)
+# OptimaProj — characters catalog & text game
 
-Design document: **[DESIGN.md](DESIGN.md)** — architecture, console interface (section 3) and business logic with all game formulas (section 5), persistence: saves, autosave, portrait cache (section 6), the PyQt6 GUI (section 7), build and deployment (section 8).
+OOP course project, practicals 13–18: CLI, business logic, persistence, GUI, deployment, finalization.
+Latest release: **[v1.0.2](https://github.com/MishaHmilenko/optimaProj/releases/tag/v1.0.2)** (Windows, macOS, Linux).
+
+Design document: **[DESIGN.md](DESIGN.md)** (Software Design Document template, in Ukrainian):
+
+| Section | Content |
+|---|---|
+| 1–2 | Purpose, scope, terms, system overview and context |
+| 3 | Architecture: layers, decomposition, sequence diagram, design rationale |
+| 4 | Data design: entities, files, data dictionary |
+| 5 | Components: business logic and all game formulas (5.1), persistence (5.2), CLI (5.3), GUI (5.4) |
+| 6 | User interface: commands, screens, controls |
+| 7 | **Requirements matrix** — every requirement of the assignment → implementation → tests |
+| 8 | Appendices: tests, build and deployment, limitations, history |
+
 Earlier practicals: [BEHAVIORAL_PATTERNS.md](BEHAVIORAL_PATTERNS.md) (11), [PATTERNS.md](PATTERNS.md) (9),
 [FILEMAN.md](FILEMAN.md) (12, `python3 files.py`).
 
@@ -54,7 +68,7 @@ Other options: `--load SLOT|PATH` (load a save at start), `--home DIR` (keep dat
 folder), `--saves DIR` (saves only), `--no-autosave`, `--seed N` (reproducible stats and enemy moves),
 `--config PATH` (game rules, e.g. `config/game.json`).
 
-Files go to the OS application folders (DESIGN.md 6.2): saves in
+Files go to the OS application folders (DESIGN.md 5.2.2): saves in
 `~/Library/Application Support/OptimaProj` / `%LOCALAPPDATA%\OptimaProj` / `~/.local/share/optimaproj`,
 portraits and API responses in the matching cache folder.
 
@@ -85,7 +99,7 @@ Recorded sessions (input and output) are in `usage/`:
 
 ## Tests
 
-    python3 -m pytest -q
+    python3 -m pytest -q     # 446 tests; CI runs them on Windows, macOS and Linux
 
 ## Layers
 
@@ -106,5 +120,5 @@ Recorded sessions (input and output) are in `usage/`:
 API: https://genshin.jmp.blue (https://github.com/genshindev/api). It has no base stats,
 so HP / armor / attack are rolled from a range depending on rarity (services/stat_generator.py).
 Resist, speed and crit chance are rolled the same way. Weapon base attack becomes an attack
-bonus (baseAttack // 5). Talents: see DESIGN.md, section 5. The public API is sometimes
+bonus (baseAttack // 5). Talents: see DESIGN.md, section 5.1. The public API is sometimes
 down (HTTP 521) — use `--offline` then.
